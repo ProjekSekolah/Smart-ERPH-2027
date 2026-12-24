@@ -15,6 +15,42 @@
   }
   ERPH.rphDetailHtml = detailHtml;
 
+  /**
+   * Draf automatik: tulisan yang BELUM disimpan ke pelayan disimpan sementara dalam pelayar peranti ini (localStorage),
+   * supaya tidak hilang jika talian putus, telefon tertutup atau halaman ditutup. Berasingan bagi setiap pengguna; luput selepas 14 hari.
+   *   kunci: 'rph:<id>' (RPH sedia ada) | 'baru:<minggu>:<masa>' (RPH baharu) | 'ref:<id>' (refleksi)
+   */
+  var Draf = {
+    HARI: 14,
+    awalan: function () { return 'erph_draf:' + ERPH.S.user.emel + ':'; },
+    ambil: function (k) {
+      try {
+        var d = JSON.parse(localStorage.getItem(Draf.awalan() + k) || 'null');
+        if (d && Date.now() - d.masa > Draf.HARI * 86400000) { Draf.buang(k); return null; }
+        return d;
+      } catch (e) { return null; }
+    },
+    /** Pulangkan false jika pelayar tidak membenarkan simpanan (storan penuh / mod peribadi). */
+    simpan: function (k, d) {
+      try { localStorage.setItem(Draf.awalan() + k, JSON.stringify(Object.assign({ masa: Date.now() }, d))); return true; } catch (e) { return false; }
+    },
+    buang: function (k) { try { localStorage.removeItem(Draf.awalan() + k); } catch (e) { /* abaikan */ } },
+    senarai: function () {
+      var aw = Draf.awalan(), kunci = [], out = [];
+      try { for (var i = 0; i < localStorage.length; i++) { var n = localStorage.key(i); if (n && n.indexOf(aw) === 0) kunci.push(n.slice(aw.length)); } } catch (e) { return out; }
+      kunci.forEach(function (k) { if (k.indexOf('ref:') === 0) { Draf.ambil(k); return; } var d = Draf.ambil(k); if (d && d.medan) out.push(Object.assign({ kunci: k }, d)); });
+      return out.sort(function (a, b) { return b.masa - a.masa; });
+    },
+    jam: function (ms) { var d = new Date(ms); function p(n) { return (n < 10 ? '0' : '') + n; } return p(d.getHours()) + ':' + p(d.getMinutes()); },
+    bila: function (ms) { var d = new Date(ms); return UI.fmtShort(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()) + ', ' + Draf.jam(ms); }
+  };
+  ERPH.draf = Draf;
+
+  function cutiNama(iso) {
+    var c = (ERPH.S.cuti || []).filter(function (x) { return iso >= x.mula && iso <= x.tamat; })[0];
+    return c ? c.nama : '';
+  }
+
   /** Muat turun PDF RPH (dirender daripada templat BM/BI/Jawi/Arab) */
   ERPH.rphPdf = async function (r, opt) {
     opt = opt || {};
@@ -45,8 +81,65 @@
 
       async function load() { res = await ERPH.api('rph.senarai', { minggu_id: mid }); draw(); }
 
+      function bolehEdit(r) { return r.status === 'Draf' || r.status === 'Perlu Pembetulan'; }
+
+      function cutiBanner() {
+        var l = res.cuti || [];
+        if (!l.length) return '';
+        // hari berturutan dengan nama sama digabungkan
+        var kump = [];
+        l.forEach(function (c) { var z = kump[kump.length - 1]; if (z && z.nama === c.nama && ERPH_CORE.util.addDays(z.b, 1) === c.tarikh) z.b = c.tarikh; else kump.push({ nama: c.nama, a: c.tarikh, b: c.tarikh }); });
+        var teks = kump.map(function (k) { return esc(k.nama) + ' (' + esc(k.a === k.b ? UI.fmtDayName(k.a) + ', ' + UI.fmtShort(k.a) : UI.fmtRange(k.a, k.b)) + ')'; }).join(' · ');
+        return '<div class="alert info" style="margin-bottom:14px">' + UI.icon('calendar') + '<div class="grow"><b>' + (res.minggu_cuti ? 'Minggu ini cuti — tiada RPH perlu dihantar' : 'Ada cuti minggu ini') + '</b>' + teks +
+          (res.minggu_cuti ? '' : '. RPH tidak perlu diisi pada hari tersebut.') + '</div>' +
+          (res.draf_cuti && !res.kunci ? '<button class="btn sm" data-top="buangCuti" type="button">' + UI.icon('trash') + 'Buang ' + res.draf_cuti + ' draf kosong</button>' : '') + '</div>';
+      }
+
+      /** RPH yang ditaip tetapi belum sempat disimpan (lihat Draf di atas). */
+      function drafBanner() {
+        var l = Draf.senarai().filter(function (d) {
+          if (!ERPH.mingguById(d.mid)) return false;
+          if (!d.id || d.mid !== mid) return true;
+          var r = res.rph.filter(function (x) { return x.id === d.id; })[0];
+          if (!r) { Draf.buang(d.kunci); return false; }   // RPH itu sudah dipadam
+          return bolehEdit(r);
+        });
+        if (!l.length) return '';
+        return '<div class="alert warn" style="margin-bottom:14px">' + UI.icon('clock') + '<div class="grow"><b>' + l.length + ' RPH ditaip tetapi belum disimpan</b>Tulisan ini disimpan sementara pada peranti ini sahaja. Sambung dan tekan Simpan.' +
+          l.map(function (d) {
+            var m = ERPH.mingguById(d.mid), o = d.medan;
+            return '<div class="row between" data-draf="' + esc(d.kunci) + '" style="margin-top:8px"><span class="small">' + esc([o.subjek || 'Subjek belum dipilih', o.kelas, UI.fmtShort(o.tarikh)].filter(Boolean).join(' · ')) +
+              ' <span class="muted">(Minggu ' + esc(m.no) + ', ditaip ' + esc(Draf.bila(d.masa)) + ')</span></span><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm primary" data-draf-sambung type="button">Sambung</button>' +
+              '<button class="btn sm" data-draf-buang type="button">Buang</button></span></div>';
+          }).join('') + '</div></div>';
+      }
+
+      /** Buka semula tulisan yang belum disimpan. */
+      async function sambung(kunci) {
+        var dr = Draf.ambil(kunci); if (!dr) return draw();
+        if (dr.mid !== mid) { mid = dr.mid; open = {}; history.replaceState(null, '', '#/rph?m=' + encodeURIComponent(mid)); await load(); }
+        if (dr.id) {
+          var r = res.rph.filter(function (x) { return x.id === dr.id; })[0];
+          if (!r || !bolehEdit(r)) { UI.toast(r ? 'RPH ini sudah dihantar. Tarik balik dahulu untuk menyambung.' : 'RPH ini sudah dipadam.', 'err'); return; }
+          if (dr.asas !== r.dikemaskini && !(await UI.confirm({ title: 'RPH telah berubah', message: 'RPH ini telah disimpan semula selepas tulisan sementara ini dibuat, mungkin melalui peranti lain. Buka juga tulisan sementara ini?', note: 'Versi yang tersimpan hanya diganti jika anda menekan Simpan.', ok: 'Buka' }))) return;
+          return openEditor(r, null, { kunci: kunci, draf: dr });
+        }
+        if (res.kunci) { UI.toast(res.kunci, 'err'); return; }
+        var o = dr.medan, sama = res.rph.some(function (x) { return x.tarikh === o.tarikh && x.masa_mula === o.masa_mula && nk(x.kelas) === nk(o.kelas) && nk(x.subjek) === nk(o.subjek); });
+        if (sama && !(await UI.confirm({ title: 'RPH ini mungkin sudah disimpan', message: 'Sudah ada RPH dengan tarikh, masa, subjek dan kelas yang sama. Jika disimpan, ia akan menjadi RPH kedua. Buka juga?', ok: 'Buka' }))) return;
+        openEditor(null, null, { kunci: kunci, draf: dr });
+      }
+      /** Kemas Kini: tawarkan tulisan yang belum disimpan jika ada. */
+      async function bukaEdit(r) {
+        var k = 'rph:' + r.id, dr = Draf.ambil(k);
+        if (dr && await UI.confirm({ title: 'Ada tulisan belum disimpan', message: 'Perubahan pada ' + Draf.bila(dr.masa) + ' belum sempat disimpan. Sambung daripada tulisan itu?' + (dr.asas !== r.dikemaskini ? ' (RPH ini telah disimpan semula selepas itu, mungkin melalui peranti lain.)' : ''), note: 'Pilih Batal untuk membuka versi yang tersimpan. Tulisan sementara akan diganti apabila anda mula menaip.', ok: 'Sambung' })) {
+          return openEditor(r, null, { kunci: k, draf: dr });
+        }
+        openEditor(r);
+      }
+
       function btns(r) {
-        var edit = r.status === 'Draf' || r.status === 'Perlu Pembetulan', b = '';
+        var edit = bolehEdit(r), b = '';
         if (edit) b += '<button class="btn sm" data-a="edit" type="button">' + UI.icon('edit') + 'Kemas Kini</button>' + (r.status === 'Perlu Pembetulan' ? '<button class="btn sm teal" data-a="hantar" type="button">' + UI.icon('send') + 'Hantar Semula</button>' : '');
         else b += '<button class="btn sm" data-a="lihat" type="button">' + UI.icon('eye') + (open[r.id] ? 'Tutup' : 'Lihat') + '</button>';
         if (r.status === 'Dihantar') b += '<button class="btn sm" data-a="tarik" type="button">' + UI.icon('undo') + 'Tarik Balik</button>';
@@ -85,9 +178,10 @@
           '<h2 style="font-size:19px;margin:3px 0">' + esc(m ? UI.fmtRange(m.mula, m.tamat).replace(/ – /, ' – ') : '') + '</h2>' +
           '<div class="small muted">' + st.j + ' RPH · ' + st.tunggu + ' menunggu · ' + st.sah + ' disahkan · ' + st.betul + ' perlu pembetulan · ' + st.draf + ' draf</div></div>' +
           '<div class="prog"><div class="row" style="justify-content:space-between;margin-bottom:5px"><span>Kemajuan penyerahan</span><b>' + pct + '%</b></div><div class="progress"><i style="width:' + pct + '%"></i></div></div></div></div>' +
-          hantarBanner(m, st, locked) +
+          drafBanner() + cutiBanner() + hantarBanner(m, st, locked) +
           (list.length ? list.map(function (r) {
             return '<div class="rph-item" data-id="' + esc(r.id) + '"><div class="top-line"><h3>' + esc(r.subjek) + '</h3><span class="muted small">' + esc(r.kelas) + '</span>' + UI.statusChip(r.status) +
+              (res.cuti || []).filter(function (c) { return c.tarikh === r.tarikh; }).map(function (c) { return '<span class="chip amber">Cuti: ' + esc(c.nama) + '</span>'; }).join('') +
               (r.pdf_url ? '<a class="chip teal" href="' + esc(r.pdf_url) + '" target="_blank" rel="noopener">' + UI.icon('cloud') + 'Di Drive</a>' : '') + '</div>' +
               '<div class="meta mono">' + esc(UI.fmtDate(r.tarikh)) + ', ' + esc(UI.fmtDayName(r.tarikh).toLowerCase()) + ' · ' + esc(r.masa_mula) + '–' + esc(r.masa_tamat) + (UI.durasi(r.masa_mula, r.masa_tamat) ? ' · ' + UI.durasi(r.masa_mula, r.masa_tamat) : '') + '</div>' +
               (r.ulasan ? '<div class="ulasan' + (r.status === 'Disahkan' ? ' ok' : '') + '" style="margin-top:10px"><b>Ulasan ' + esc(r.disemak_oleh || 'pentadbir') + ':</b> ' + esc(r.ulasan) + '</div>' : '') +
@@ -96,14 +190,19 @@
       }
 
       // ---------------------------------------------------------- editor RPH
-      function openEditor(r, def) {
-        var m = ERPH.mingguById(mid);
-        var d = r || Object.assign({ tarikh: (S.hariIni >= m.mula && S.hariIni <= m.tamat) ? S.hariIni : m.mula, masa_mula: '07:30', masa_tamat: '08:30', subjek: '', tahun: '', kelas: '', tulisan: 'Rumi', templat: 'BM',
+      // pulih = { kunci, draf } apabila menyambung tulisan yang belum disimpan
+      function openEditor(r, def, pulih) {
+        var m = ERPH.mingguById(mid), midE = mid;
+        var tAsal = (S.hariIni >= m.mula && S.hariIni <= m.tamat) ? S.hariIni : m.mula;
+        while (cutiNama(tAsal) && tAsal < m.tamat) tAsal = ERPH_CORE.util.addDays(tAsal, 1);
+        if (cutiNama(tAsal)) tAsal = m.mula;
+        var d = r || Object.assign({ tarikh: tAsal, masa_mula: '07:30', masa_tamat: '08:30', subjek: '', tahun: '', kelas: '', tulisan: 'Rumi', templat: 'BM',
           tajuk: '', standard_kandungan: '', standard_pembelajaran: '', objektif: '', kriteria: '', aktiviti: '', refleksi: '' }, def || {});
         // RPH lama yang masih ada 'pengembangan' digabungkan ke dalam satu Aktiviti PdPc supaya tiada kandungan hilang
         if (d.aktiviti_pengembangan) { d = Object.assign({}, d, { aktiviti: [d.aktiviti, d.aktiviti_pengembangan].filter(Boolean).join('\n'), aktiviti_pengembangan: '' }); }
         if (def && def.subjek) d.templat = ERPH_CORE.util.teka_templat(def.subjek);
-        var templatManual = !!r;
+        if (pulih) d = Object.assign({}, d, pulih.draf.medan);
+        var templatManual = !!r || !!pulih;
         var pustakaRingkas = null;
 
         function ta(name, label, rows, hint) {
@@ -114,7 +213,7 @@
         function subjekHtml(selected) { return UI.subjekOptions(selected, pustakaRingkas, S.subjek); }
         var body = '<datalist id="dl-kel">' + S.kelas.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
           '<form id="f-rph" autocomplete="off"><div class="fgrid c3">' +
-          '<div class="field"><label>Tarikh</label><input type="date" name="tarikh" value="' + esc(d.tarikh) + '" min="' + esc(m.mula) + '" max="' + esc(m.tamat) + '" required></div>' +
+          '<div class="field"><label>Tarikh</label><input type="date" name="tarikh" value="' + esc(d.tarikh) + '" min="' + esc(m.mula) + '" max="' + esc(m.tamat) + '" required><div class="hint" id="cuti-hint" style="color:var(--amber, #b45309)"></div></div>' +
           '<div class="field"><label>Masa mula</label><input type="time" name="masa_mula" value="' + esc(d.masa_mula) + '" required></div>' +
           '<div class="field"><label>Masa tamat</label><input type="time" name="masa_tamat" value="' + esc(d.masa_tamat) + '" required></div>' +
           '<div class="field"><label>Subjek</label><select name="subjek" required>' + subjekHtml(d.subjek) + '</select>' +
@@ -131,7 +230,8 @@
 
         var modal = UI.modal({
           title: r ? 'Kemas kini RPH' : 'Tambah RPH', wide: true, sticky: true, body: body,
-          footer: '<button class="btn" data-close type="button">Batal</button><button class="btn primary" data-save="draf" type="button">' + (r && r.status === 'Perlu Pembetulan' ? 'Simpan' : 'Simpan Draf') + '</button>' + (r && r.status === 'Perlu Pembetulan' ? '<button class="btn teal" data-save="hantar" type="button">' + UI.icon('send') + 'Simpan &amp; Hantar Semula</button>' : '')
+          onClose: function () { tutupDraf(); },
+          footer: '<span class="hint" id="draf-st" style="margin:0 auto 0 0" role="status"></span><button class="btn" data-close type="button">Batal</button><button class="btn primary" data-save="draf" type="button">' + (r && r.status === 'Perlu Pembetulan' ? 'Simpan' : 'Simpan Draf') + '</button>' + (r && r.status === 'Perlu Pembetulan' ? '<button class="btn teal" data-save="hantar" type="button">' + UI.icon('send') + 'Simpan &amp; Hantar Semula</button>' : '')
         });
         var f = modal.el.querySelector('#f-rph');
         function setTulisan(t) {
@@ -173,9 +273,13 @@
         // muat senarai subjek Pustaka (DSKP) sekali sahaja; kemas kini pilihan tanpa menukar pilihan semasa
         ERPH.api('pustaka.ringkas', {}, { quiet: true }).then(function (rows) {
           pustakaRingkas = rows || [];
-          var cur = f.subjek.value; f.subjek.innerHTML = subjekHtml(cur); f.subjek.value = cur; subjekUI();
+          var belumUsik = JSON.stringify(medan()) === asal;
+          f.subjek.innerHTML = subjekHtml(f.subjek.value); subjekUI(); // pilihan semasa ditanda oleh subjekHtml (ejaan DSKP jika sepadan)
+          if (belumUsik) asal = akhir = JSON.stringify(medan()); // ejaan subjek diselaraskan sistem, bukan suntingan guru
         }).catch(function () { pustakaRingkas = []; });
         applyTemplat(); subjekUI();
+        function cutiUI() { var c = cutiNama(f.tarikh.value); modal.el.querySelector('#cuti-hint').textContent = c ? 'Hari ini cuti: ' + c : ''; }
+        f.tarikh.addEventListener('change', cutiUI); cutiUI();
         f.kelas.addEventListener('change', function () { var t = ERPH_CORE.util.tahunDariKelas(f.kelas.value); if (t && !f.tahun.value) f.tahun.value = t; });
 
         // ---- pustaka standard (DSKP): mata pelajaran -> tahun -> tajuk -> standard
@@ -243,11 +347,7 @@
         modal.el.querySelector('#btn-ai').addEventListener('click', function () {
           if (!ERPH_CORE.util.promptAktiviti || !ERPH_CORE.util.bersihkanAI) { UI.toast('Fail core.js di GitHub masih versi lama. Muat naik core.js terbaru, kemudian tekan Ctrl+Shift+R.', 'err'); return; }
           var pend = ['Pembelajaran berasaskan inkuiri', 'Pembelajaran berasaskan permainan', 'Pembelajaran koperatif (kumpulan)', 'Pembelajaran berasaskan projek', 'Bercerita / main peranan', 'Pembelajaran kontekstual', 'Pemulihan (murid lemah)', 'Pengayaan (murid cemerlang)'];
-          function medan() {
-            var o = Object.fromEntries(new FormData(f));
-            if (o.subjek === '__lain') o.subjek = (o.subjek_lain || '').trim();
-            return o;
-          }
+
           var ai = UI.modal({
             title: 'Bantu tulis Aktiviti PdPc dengan AI', wide: true, sticky: true,
             body: '<ol class="ai-steps"><li>Semak prompt di bawah (boleh diubah suai). Hasil lebih tepat jika Standard Pembelajaran dan objektif sudah diisi.</li>' +
@@ -287,16 +387,48 @@
           });
         });
 
-        var current = r;
-        UI.on(modal.el, 'click', '[data-save]', function (e, b) {
-          if (!f.reportValidity()) return;
-          var o = Object.fromEntries(new FormData(f)), hantar = b.dataset.save === 'hantar';
+        /** Isi borang semasa sebagai medan RPH. */
+        function medan() {
+          var o = Object.fromEntries(new FormData(f));
           if (o.subjek === '__lain') o.subjek = (o.subjek_lain || '').trim().replace(/\s+/g, ' ');
           delete o.subjek_lain;
-          if (current) o.id = current.id; else o.minggu_id = mid;
+          return o;
+        }
+
+        // ---- draf automatik: simpan sementara pada peranti semasa menaip
+        var current = r, kunci = pulih ? pulih.kunci : (r ? 'rph:' + r.id : 'baru:' + midE + ':' + Date.now().toString(36));
+        var akhir = JSON.stringify(medan()), asal = pulih ? null : akhir, adaDraf = !!pulih, stEl = modal.el.querySelector('#draf-st');
+        if (pulih) stEl.textContent = 'Tulisan ' + Draf.bila(pulih.draf.masa) + ' dipulihkan';
+        function simpanDraf() {
+          var o = medan(), s = JSON.stringify(o);
+          if (s === akhir) return;
+          akhir = s;
+          if (s === asal) { Draf.buang(kunci); adaDraf = false; stEl.textContent = ''; return; }
+          adaDraf = Draf.simpan(kunci, { mid: midE, id: current ? current.id : '', asas: current ? current.dikemaskini : '', medan: o });
+          stEl.textContent = adaDraf ? 'Disimpan sementara ' + Draf.jam(Date.now()) : 'Simpanan sementara tidak dibenarkan pelayar ini';
+        }
+        // Semakan berkala turut menangkap isian daripada Pustaka DSKP dan AI; pagehide/visibilitychange menangkap telefon dikunci atau tab ditutup
+        var jamDraf = setInterval(simpanDraf, 1500);
+        window.addEventListener('pagehide', simpanDraf); document.addEventListener('visibilitychange', simpanDraf);
+        function hentiDraf() { clearInterval(jamDraf); window.removeEventListener('pagehide', simpanDraf); document.removeEventListener('visibilitychange', simpanDraf); }
+        function tutupDraf() {
+          if (selesai) return;
+          simpanDraf(); hentiDraf();
+          if (adaDraf) { UI.toast('Belum disimpan ke sistem. Tulisan anda disimpan sementara pada peranti ini.'); if (v.isConnected) draw(); }
+        }
+        var selesai = false;
+
+        UI.on(modal.el, 'click', '[data-save]', function (e, b) {
+          if (!f.reportValidity()) return;
+          simpanDraf();
+          var o = medan(), hantar = b.dataset.save === 'hantar';
+          if (current) o.id = current.id; else o.minggu_id = midE;
           UI.run(b, async function () {
             var saved = await ERPH.api('rph.simpan', o); current = saved;
+            // sudah selamat di pelayan: buang simpanan sementara (jika Hantar gagal selepas ini, suntingan baharu disimpan di bawah ID sebenar)
+            Draf.buang(kunci); adaDraf = false; kunci = 'rph:' + saved.id; delete o.id; delete o.minggu_id; asal = akhir = JSON.stringify(o);
             if (hantar) { saved = await ERPH.api('rph.hantar', { id: saved.id }); autoDrive(saved); }
+            selesai = true; hentiDraf(); Draf.buang(kunci);
             modal.close(); UI.toast(hantar ? 'RPH dihantar semula untuk pengesahan.' : (current && current.status === 'Perlu Pembetulan' ? 'RPH disimpan.' : 'RPH disimpan sebagai draf. Hantar bersama RPH lain melalui Hantar Minggu Ini.'), 'ok'); await load(); await refreshBadge();
           }).catch(function () { if (current && !r) load(); });
         });
@@ -319,20 +451,32 @@
       async function refreshBadge() { await ERPH.refreshBoot(); }
 
       function openRefleksi(r) {
-        var rtl = r.tulisan !== 'Rumi';
+        var rtl = r.tulisan !== 'Rumi', k = 'ref:' + r.id, dr = Draf.ambil(k), pulih = dr && dr.teks !== r.refleksi ? dr : null;
         var m = UI.modal({
-          title: 'Refleksi pengajaran', body: '<p class="small muted" style="margin-bottom:10px">' + esc(r.subjek) + ' · ' + esc(r.kelas) + ' · ' + esc(UI.fmtDateLong(r.tarikh)) + '</p><div class="field"><label>Refleksi</label><textarea id="t-ref" rows="7" class="' + (rtl ? 'rtl' : '') + '" autofocus>' + esc(r.refleksi) + '</textarea><div class="hint">Isi selepas pengajaran selesai. Refleksi boleh dikemas kini walaupun RPH sudah dihantar.</div></div>',
+          title: 'Refleksi pengajaran', body: '<p class="small muted" style="margin-bottom:10px">' + esc(r.subjek) + ' · ' + esc(r.kelas) + ' · ' + esc(UI.fmtDateLong(r.tarikh)) + '</p><div class="field"><label>Refleksi</label><textarea id="t-ref" rows="7" class="' + (rtl ? 'rtl' : '') + '" autofocus>' + esc(pulih ? pulih.teks : r.refleksi) + '</textarea>' + (pulih ? '<div class="hint" id="ref-pulih" style="color:var(--amber, #b45309)">Tulisan belum disimpan (' + esc(Draf.bila(pulih.masa)) + ') dipulihkan. <button class="btn sm" type="button" data-ref-asal>Guna versi tersimpan</button></div>' : '') + '<div class="hint">Isi selepas pengajaran selesai. Refleksi boleh dikemas kini walaupun RPH sudah dihantar.</div></div>',
           footer: '<button class="btn" data-close type="button">Batal</button><button class="btn primary" data-ok type="button">Simpan Refleksi</button>'
         });
+        var tr = m.el.querySelector('#t-ref');
+        tr.addEventListener('input', function () { if (tr.value === r.refleksi) Draf.buang(k); else Draf.simpan(k, { teks: tr.value }); });
+        UI.on(m.el, 'click', '[data-ref-asal]', function () { tr.value = r.refleksi; Draf.buang(k); m.el.querySelector('#ref-pulih').remove(); });
         UI.on(m.el, 'click', '[data-ok]', function (e, b) {
-          UI.run(b, async function () { await ERPH.api('rph.refleksi', { id: r.id, refleksi: m.el.querySelector('#t-ref').value }); m.close(); UI.toast('Refleksi disimpan.', 'ok'); await load(); }).catch(function () { });
+          UI.run(b, async function () { await ERPH.api('rph.refleksi', { id: r.id, refleksi: tr.value }); Draf.buang(k); m.close(); UI.toast('Refleksi disimpan.', 'ok'); await load(); }).catch(function () { });
         });
       }
 
       // ---------------------------------------------------------- acara
       v.addEventListener('change', function (e) { if (e.target.id === 'sel-minggu') { mid = e.target.value; open = {}; history.replaceState(null, '', '#/rph?m=' + encodeURIComponent(mid)); load(); } });
+      UI.on(v, 'click', '[data-draf-sambung]', function (e, b) { sambung(b.closest('[data-draf]').dataset.draf).catch(function () { }); });
+      UI.on(v, 'click', '[data-draf-buang]', async function (e, b) {
+        var kd = b.closest('[data-draf]').dataset.draf;
+        if (!(await UI.confirm({ title: 'Buang tulisan', message: 'Buang tulisan yang belum disimpan ini? Ia tidak boleh dipulihkan.', ok: 'Buang', danger: true }))) return;
+        Draf.buang(kd); draw();
+      });
       UI.on(v, 'click', '[data-top]', async function (e, b) {
         var k = b.dataset.top;
+        if (k === 'buangCuti') {
+          return UI.run(b, async function () { var r = await ERPH.api('rph.buangDrafCuti', { minggu_id: mid }); UI.toast(r.dibuang + ' draf kosong pada hari cuti dibuang.', 'ok'); await load(); await refreshBadge(); }).catch(function () { });
+        }
         if (k === 'tambah') return openEditor(null);
         if (k === 'hantarMinggu') {
           var m0 = ERPH.mingguById(mid), n0 = res.rph.filter(function (x) { return x.status === 'Draf' || x.status === 'Perlu Pembetulan'; }).length;
@@ -350,16 +494,16 @@
         }
         if (k === 'salin') {
           if (!(await UI.confirm({ title: 'Salin minggu lepas', message: 'Salin semua RPH minggu sebelumnya ke ' + UI.minggu(ERPH.mingguById(mid)) + '? RPH akan menjadi draf baharu (refleksi dikosongkan).', ok: 'Salin' }))) return;
-          UI.run(b, async function () { var r = await ERPH.api('rph.salin', { ke: mid }); UI.toast(r.disalin + ' RPH disalin daripada Minggu ' + r.dari + (r.dilangkau ? ' (' + r.dilangkau + ' dilangkau)' : '') + '.', 'ok'); await load(); await refreshBadge(); }).catch(function () { });
+          UI.run(b, async function () { var r = await ERPH.api('rph.salin', { ke: mid }); UI.toast(r.disalin + ' RPH disalin daripada Minggu ' + r.dari + (r.dilangkau ? ' (' + r.dilangkau + ' dilangkau)' : '') + (r.cuti ? ', ' + r.cuti + ' pada hari cuti tidak disalin' : '') + '.', 'ok'); await load(); await refreshBadge(); }).catch(function () { });
         }
         if (k === 'jana') {
-          if (!(await UI.confirm({ title: 'Jana dari Jadual Waktu', message: 'Cipta draf RPH kosong bagi setiap slot dalam Jadual Waktu anda untuk minggu ini?', ok: 'Jana' }))) return;
-          UI.run(b, async function () { var r = await ERPH.api('rph.jana', { minggu_id: mid }); UI.toast(r.dijana + ' draf RPH dijana' + (r.dilangkau ? ' (' + r.dilangkau + ' sudah wujud)' : '') + '.', 'ok'); await load(); }).catch(function () { });
+          if (!(await UI.confirm({ title: 'Jana dari Jadual Waktu', message: 'Cipta draf RPH kosong bagi setiap slot dalam Jadual Waktu anda untuk minggu ini?' + ((res.cuti || []).length ? ' Hari cuti akan dilangkau.' : ''), ok: 'Jana' }))) return;
+          UI.run(b, async function () { var r = await ERPH.api('rph.jana', { minggu_id: mid }); UI.toast(r.dijana + ' draf RPH dijana' + (r.dilangkau ? ' (' + r.dilangkau + ' sudah wujud)' : '') + (r.cuti ? ', ' + r.cuti + ' slot pada hari cuti dilangkau' : '') + '.', 'ok'); await load(); }).catch(function () { });
         }
       });
       UI.on(v, 'click', '[data-a]', async function (e, b) {
         var id = b.closest('[data-id]').dataset.id, r = res.rph.filter(function (x) { return x.id === id; })[0], a = b.dataset.a;
-        if (a === 'edit') return openEditor(r);
+        if (a === 'edit') return bukaEdit(r);
         if (a === 'lihat') { open[id] = !open[id]; return draw(); }
         if (a === 'refleksi') return openRefleksi(r);
         if (a === 'pbd') return ERPH.go('#/pbd/' + id);

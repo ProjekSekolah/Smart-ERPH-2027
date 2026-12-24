@@ -144,7 +144,7 @@ input[readonly], input:disabled, select:disabled, textarea:disabled { background
 .ai-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 14px; }
 .ai-links a.btn { text-decoration: none; }
 .ai-prompt { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px !important; line-height: 1.5; }
-.alert .grow b { display: block; }
+.alert .grow > b:first-child { display: block; }
 
 .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 800; font-size: 11px; display: grid; place-items: center; overflow: hidden; flex: none; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -305,6 +305,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 
 /* ---------- tetapan ---------- */
 .set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.set-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .mini-list { border: 1px solid var(--line); border-radius: 12px; max-height: 240px; overflow: auto; }
 .mini-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #edf3f2; font-size: 12.5px; }
 .mini-item:last-child { border-bottom: 0; }
@@ -382,7 +383,12 @@ body:has(.modal-back) { overflow: hidden; }
   .dash-top > :nth-child(3) { display: block; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .perf-grid { grid-template-columns: 1fr; }
-  .g2, .g3, .g4, .set-grid { grid-template-columns: 1fr; }
+  .g2, .g3, .g4 { grid-template-columns: 1fr; }
+  /* telefon: satu lajur, susunan kad asal dikekalkan */
+  .set-grid { display: flex; flex-direction: column; align-items: stretch; }
+  .set-grid .card { min-width: 0; }
+  .set-col { display: contents; }
+  #c-minggu { order: 1; } #c-cuti { order: 2; } #c-guru { order: 3; } #c-umum { order: 4; } #c-murid { order: 5; } #c-pustaka { order: 6; } #c-integrasi { order: 7; } #c-sandaran { order: 8; } #c-sekolah { order: 9; }
   .g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fgrid, .fgrid.c3 { grid-template-columns: 1fr; }

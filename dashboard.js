@@ -20,17 +20,19 @@
         alerts += '<div class="alert warn" style="margin-bottom:14px">' + UI.icon('shield') + '<div class="grow"><b>' + d.menunggu_semak + ' RPH menunggu pengesahan anda</b>Semak dan sahkan atau kembalikan dengan ulasan.</div><a class="btn sm" href="#/pengesahan">Buka pengesahan</a></div>';
       }
 
+      if (d.minggu_cuti) alerts += '<div class="alert info" style="margin-bottom:14px">' + UI.icon('calendar') + '<div class="grow"><b>Minggu ' + esc(m.no) + ' cuti</b>Tiada RPH perlu dihantar minggu ini.</div></div>';
+
       var hariBars = d.hari.map(function (x) {
         var h = Math.round(x.jumlah / maxHari * 100);
-        return '<div class="d"><div class="col" style="height:' + (x.jumlah ? Math.max(h, 8) : 4) + '%" title="' + esc(UI.fmtDayName(x.tarikh)) + ': ' + x.jumlah + ' RPH">' +
+        return '<div class="d"><div class="col" style="height:' + (x.jumlah ? Math.max(h, 8) : 4) + '%" title="' + esc(UI.fmtDayName(x.tarikh)) + ': ' + x.jumlah + ' RPH' + (x.cuti ? ' · Cuti: ' + esc(x.cuti) : '') + '">' +
           (x.disahkan ? '<span class="s-sah" style="flex:' + x.disahkan + '"></span>' : '') + (x.menunggu ? '<span class="s-hantar" style="flex:' + x.menunggu + '"></span>' : '') +
           (x.betul ? '<span class="s-betul" style="flex:' + x.betul + '"></span>' : '') + (x.draf ? '<span class="s-draf" style="flex:' + x.draf + '"></span>' : '') +
-          '</div><small>' + esc(UI.HARI_S[x.hari]) + '</small></div>';
+          '</div><small>' + (x.cuti ? 'Cuti' : esc(UI.HARI_S[x.hari])) + '</small></div>';
       }).join('');
 
       var sched = '';
       if (!d.jadual_hari_ini.length) {
-        sched = '<div class="empty">' + UI.icon('calendar') + (d.hujung_minggu ? 'Hari ini hujung minggu — tiada sesi pengajaran.' : 'Tiada slot pada jadual anda hari ini. <a href="#/jadual">Isi Jadual Waktu</a>') + '</div>';
+        sched = '<div class="empty">' + UI.icon('calendar') + (d.cuti_hari_ini ? 'Hari ini cuti: ' + esc(d.cuti_hari_ini) + '.' : d.hujung_minggu ? 'Hari ini hujung minggu — tiada sesi pengajaran.' : 'Tiada slot pada jadual anda hari ini. <a href="#/jadual">Isi Jadual Waktu</a>') + '</div>';
       } else {
         sched = d.jadual_hari_ini.map(function (s) {
           var act = '';
@@ -47,7 +49,7 @@
         '<div class="card welcome">' + UI.avatar(u, '') + '<div><div class="eyebrow">Selamat datang</div><h1>SMART eRPH ' + esc(S.tetapan.nama_sekolah) + '</h1>' +
         '<div class="meta"><b>' + esc(u.nama) + '</b><span class="chip">' + esc(u.jawatan) + '</span>' + (u.peranan !== 'guru' ? '<span class="chip teal">' + UI.jawatanPeranan(u.peranan) + '</span>' : '') + '</div></div></div>' +
         '<div class="card weekcard"><div class="eyebrow">Minggu persekolahan</div>' + (m ? '<b>Minggu ' + esc(m.no) + '</b><small>' + esc(UI.fmtRange(m.mula, m.tamat)) + (m.status === 'Tutup' ? ' · Ditutup' : '') + '</small>' : '<b>—</b><small>Belum ditetapkan</small>') + '</div>' +
-        '<div class="card"><div class="eyebrow">Hari ini</div><b style="font-size:20px;color:var(--navy);display:block;margin:4px 0 2px">' + esc(UI.fmtDayName(d.hari_ini)) + '</b><small class="muted">' + esc(UI.fmtDate(d.hari_ini)) + '</small></div>' +
+        '<div class="card"><div class="eyebrow">Hari ini</div><b style="font-size:20px;color:var(--navy);display:block;margin:4px 0 2px">' + esc(UI.fmtDayName(d.hari_ini)) + '</b><small class="muted">' + esc(UI.fmtDate(d.hari_ini)) + (d.cuti_hari_ini ? ' · Cuti: ' + esc(d.cuti_hari_ini) : '') + '</small></div>' +
         '</div>' +
 
         '<div class="tiles">' +

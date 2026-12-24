@@ -253,7 +253,11 @@
     var canon = pus.filter(function (p) { return nk(p) === nk(selected); })[0];
     if (canon) selected = canon;
     var lain = pus.length ? [] : (sekolah || []).filter(function (x) { return !pn[nk(x)]; });
-    if (selected && selected !== '__lain' && !canon && lain.map(nk).indexOf(nk(selected)) < 0) lain.unshift(selected);
+    if (selected && selected !== '__lain' && !canon) {
+      // ejaan berbeza huruf besar/kecil (cth "MATEMATIK" vs "Matematik") mesti kekal terpilih, bukan menjadi kosong
+      var di = lain.map(nk).indexOf(nk(selected));
+      if (di < 0) lain.unshift(selected); else lain[di] = selected;
+    }
     var h = '<option value="">— pilih subjek —</option>';
     if (pus.length) h += '<optgroup label="Daripada DSKP">' + U.options(pus, selected) + '</optgroup>';
     if (lain.length) h += '<optgroup label="' + (pus.length ? 'Subjek semasa (tiada dalam DSKP)' : 'Subjek sekolah') + '">' + U.options(lain, selected) + '</optgroup>';

@@ -133,7 +133,7 @@
         }
         sub.addEventListener('change', function () { subjekUI(); if (sub.value === '__lain') subLain.focus(); });
         subjekUI();
-        function muatSubjek(rows) { pustakaRingkas = rows || []; var cur = sub.value; sub.innerHTML = UI.subjekOptions(cur, pustakaRingkas, S.subjek); sub.value = cur; subjekUI(); }
+        function muatSubjek(rows) { pustakaRingkas = rows || []; sub.innerHTML = UI.subjekOptions(sub.value, pustakaRingkas, S.subjek); subjekUI(); }
         if (pustakaRingkas) muatSubjek(pustakaRingkas);
         else ERPH.api('pustaka.ringkas', {}, { quiet: true }).then(muatSubjek).catch(function () { pustakaRingkas = []; });
         UI.on(m.el, 'click', '[data-save]', function (e, b) {

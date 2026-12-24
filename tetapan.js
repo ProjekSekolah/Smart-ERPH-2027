@@ -7,11 +7,12 @@
     render: async function (v) {
       var S = ERPH.S;
       v.innerHTML = '<div class="page-head"><div><div class="eyebrow">Pentadbiran</div><h1>Tetapan</h1><p>Urus minggu persekolahan, guru &amp; penyelia, pengumuman, murid dan pustaka standard DSKP.</p></div></div>' +
+        // dua lajur bebas (bukan grid berbaris) supaya kad pendek tidak meninggalkan ruang kosong di sebelah kad yang tinggi
         '<div class="set-grid">' +
-        '<section class="card" id="c-minggu"></section><section class="card" id="c-guru"></section>' +
-        '<section class="card" id="c-umum"></section><section class="card" id="c-murid"></section>' +
-        '<section class="card" id="c-pustaka"></section><section class="card" id="c-integrasi"></section>' +
-        '<section class="card" id="c-sekolah"></section></div>';
+        '<div class="set-col"><section class="card" id="c-minggu"></section><section class="card" id="c-cuti"></section><section class="card" id="c-umum"></section>' +
+        '<section class="card" id="c-pustaka"></section><section class="card" id="c-sekolah"></section></div>' +
+        '<div class="set-col"><section class="card" id="c-guru"></section><section class="card" id="c-murid"></section>' +
+        '<section class="card" id="c-integrasi"></section><section class="card" id="c-sandaran"></section></div></div>';
       var $ = function (id) { return v.querySelector(id); };
       function fail() { /* ralat sudah dipaparkan oleh UI.run */ }
 
@@ -53,6 +54,50 @@
           var m = list.filter(function (x) { return x.id === b.closest('[data-id]').dataset.id; })[0];
           if (!(await UI.confirm({ title: 'Padam minggu', message: 'Padam Minggu ' + m.no + ' (' + UI.fmtRange(m.mula, m.tamat) + ')?', ok: 'Padam', danger: true }))) return;
           UI.run(b, async function () { await ERPH.api('minggu.padam', { id: m.id }); UI.toast('Minggu dipadam.', 'ok'); await load(); }).catch(fail);
+        });
+        draw();
+      })();
+
+      // =============================================================== KALENDAR CUTI
+      (function () {
+        var el = $('#c-cuti'), edit = null;
+        async function load() { await ERPH.refreshBoot(); draw(); }
+        function senarai() { return S.cuti || []; }
+        function bilHari(c) { return CU.dn(c.tamat) - CU.dn(c.mula) + 1; }
+        function draw() {
+          S = ERPH.S;
+          var d = edit || { nama: '', mula: '', tamat: '' }, list = senarai(), hari = S.hariIni;
+          el.innerHTML = '<div class="card-h"><h2>Kalendar Cuti</h2><span class="chip">' + list.length + ' cuti</span></div>' +
+            '<form id="f-cuti"><div class="field"><label>Nama cuti</label><input name="nama" value="' + esc(d.nama) + '" placeholder="cth: Tahun Baharu Cina" required maxlength="80"></div>' +
+            '<div class="fgrid"><div class="field"><label>Mula</label><input type="date" name="mula" value="' + esc(d.mula) + '" required></div>' +
+            '<div class="field"><label>Tamat</label><input type="date" name="tamat" value="' + esc(d.tamat) + '"><div class="hint">Kosongkan jika sehari sahaja.</div></div></div>' +
+            '<div class="row" style="justify-content:flex-end">' + (edit ? '<button class="btn" type="button" data-cancel>Batal</button>' : '') + '<button class="btn primary" type="submit">' + (edit ? 'Simpan' : 'Tambah') + '</button></div></form><hr class="sep">' +
+            (list.length ? '<div class="mini-list">' + list.map(function (c) {
+              return '<div class="mini-item hov" data-id="' + esc(c.id) + '"' + (c.tamat < hari ? ' style="opacity:.6"' : '') + '><div data-edit><b>' + esc(c.nama) + '</b><small>' +
+                esc(c.mula === c.tamat ? UI.fmtDateLong(c.mula) : UI.fmtRange(c.mula, c.tamat) + ' · ' + bilHari(c) + ' hari') + '</small></div>' +
+                '<button class="btn sm ghost icon" data-del type="button" aria-label="Padam">' + UI.icon('trash') + '</button></div>';
+            }).join('') + '</div>' : '<div class="empty" style="padding:12px">Belum ada cuti. Masukkan cuti umum dan cuti peristiwa yang jatuh dalam minggu persekolahan.</div>') +
+            '<div class="hint"><b>Jana dari Jadual</b> dan <b>Salin Minggu Lepas</b> akan melangkau hari cuti. Guru yang semua hari mengajarnya cuti tidak dikira belum menghantar.</div>';
+        }
+        el.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var o = Object.fromEntries(new FormData(e.target)); if (edit) o.id = edit.id;
+          UI.run(e.target.querySelector('button[type=submit]'), async function () {
+            var r = await ERPH.api('cuti.simpan', o); edit = null;
+            UI.toast('Cuti disimpan.' + (r.rph_sedia_ada ? ' ' + r.rph_sedia_ada + ' RPH sudah wujud pada tarikh ini dan tidak diubah.' : ''), 'ok'); await load();
+          }).catch(fail);
+        });
+        el.addEventListener('change', function (e) { // tarikh tamat mengikut tarikh mula
+          if (e.target.name !== 'mula') return;
+          var t = el.querySelector('[name=tamat]'); t.min = e.target.value; if (t.value && t.value < e.target.value) t.value = e.target.value;
+        });
+        function cari(b) { var id = b.closest('[data-id]').dataset.id; return senarai().filter(function (c) { return c.id === id; })[0]; }
+        UI.on(el, 'click', '[data-cancel]', function () { edit = null; draw(); });
+        UI.on(el, 'click', '[data-edit]', function (e, b) { edit = cari(b); draw(); });
+        UI.on(el, 'click', '[data-del]', async function (e, b) {
+          var c = cari(b);
+          if (!(await UI.confirm({ title: 'Padam cuti', message: 'Padam cuti "' + c.nama + '"? Hari itu akan dikira hari persekolahan semula.', ok: 'Padam', danger: true }))) return;
+          UI.run(b, async function () { await ERPH.api('cuti.padam', { id: c.id }); if (edit && edit.id === c.id) edit = null; UI.toast('Cuti dipadam.', 'ok'); await load(); }).catch(fail);
         });
         draw();
       })();
@@ -333,6 +378,26 @@
           }).catch(fail);
         });
         draw();
+      })();
+
+      // =============================================================== SANDARAN
+      (function () {
+        var el = $('#c-sandaran'), info = null, gagal = '';
+        function draw() {
+          var status = gagal ? '<div class="alert warn">' + UI.icon('alert') + '<div class="grow"><b>Status sandaran tidak dapat dibaca</b>' + esc(gagal) + '</div></div>'
+            : !info ? '<div class="empty" style="padding:12px">Menyemak…</div>'
+            : (info.ralat ? '<div class="alert err" style="margin-bottom:10px">' + UI.icon('alert') + '<div class="grow"><b>Sandaran terakhir gagal</b>' + esc(info.ralat) + '</div></div>' : '') +
+              (info.masa ? '<div class="alert ' + (info.lewat ? 'warn' : 'ok') + '">' + UI.icon(info.lewat ? 'alert' : 'check') + '<div class="grow"><b>Sandaran terakhir: ' + esc(UI.fmtStamp(info.masa)) + '</b>' + info.bilangan + ' salinan disimpan.' +
+                (info.url ? '<br><a href="' + esc(info.url) + '" target="_blank" rel="noopener">Buka salinan terakhir</a>' : '') + (info.folder_url ? ' · <a href="' + esc(info.folder_url) + '" target="_blank" rel="noopener">Buka folder sandaran</a>' : '') + '</div></div>'
+                : '<div class="alert info">' + UI.icon('cloud') + '<div class="grow"><b>Belum ada sandaran</b>Salinan pertama dibuat semasa log masuk seterusnya, atau tekan butang di bawah.</div></div>');
+          el.innerHTML = '<div class="card-h"><h2>Sandaran Data</h2></div>' + status +
+            '<p class="hint" style="margin:10px 0">Seluruh Google Sheet disalin ke folder Drive berasingan setiap 7 hari, semasa ada pengguna log masuk. 8 salinan automatik terkini disimpan; sandaran yang anda buat sendiri tidak dibuang.</p>' +
+            '<button class="btn" id="b-sandar" type="button" style="width:100%">' + UI.icon('cloud') + 'Sandar sekarang</button>';
+        }
+        UI.on(el, 'click', '#b-sandar', function (e, b) { UI.run(b, async function () { info = await ERPH.api('sistem.sandaran', {}); gagal = ''; UI.toast('Sandaran siap disimpan ke Google Drive.', 'ok'); draw(); }).catch(fail); });
+        draw();
+        ERPH.api('sistem.sandaranInfo', {}, { quiet: true }).then(function (x) { info = x; draw(); })
+          .catch(function (e) { gagal = e.code === 'TIADA_AKSI' ? 'Code.gs dalam Apps Script masih versi lama.' : e.message; draw(); });
       })();
 
       // =============================================================== SEKOLAH

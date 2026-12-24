@@ -77,7 +77,7 @@
     // ubah objek sedia ada (bukan ganti) supaya rujukan dalam halaman kekal terkini
     ERPH.S = Object.assign(ERPH.S || {}, {
       user: b.user, tetapan: b.tetapan, minggu: b.minggu, mingguSemasa: b.minggu_semasa, guru: b.guru, kelas: b.kelas,
-      jawatan: b.jawatan, subjek: b.subjek, tertunggak: b.tertunggak, hariIni: b.hari_ini, versi: b.versi
+      jawatan: b.jawatan, subjek: b.subjek, tertunggak: b.tertunggak, hariIni: b.hari_ini, versi: b.versi, cuti: b.cuti || []
     });
   }
 
