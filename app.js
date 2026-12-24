@@ -41,8 +41,30 @@
   ERPH.refreshBoot = async function () { await loadBoot(); renderShell(); };
 
   // ----------------------------------------------------------- log masuk
+  /** Skrin pemuatan (logo berdenyut) semasa sesi disemak dan data dimuatkan; menggantikan skrin kosong. */
+  function showSplash(teks) {
+    var L = $('#login'), s = $('#login-load');
+    if (!s) {
+      s = document.createElement('div'); s.id = 'login-load'; s.setAttribute('role', 'status');
+      s.innerHTML = '<div class="titik"><i></i><i></i><i></i></div><span></span>';
+      $('.login-card').appendChild(s);
+    }
+    s.querySelector('span').textContent = teks;
+    L.classList.remove('keluar'); L.classList.add('memuat'); L.hidden = false;
+  }
+  /** Skrin log masuk keluar, aplikasi masuk. */
+  function tutupLogin() {
+    var L = $('#login');
+    if (L.hidden) return;
+    L.classList.add('keluar');
+    setTimeout(function () {
+      if (L.classList.contains('keluar')) { L.hidden = true; L.classList.remove('keluar', 'memuat'); }
+    }, 420);
+  }
   function showLogin(msg) {
+    $('#login').classList.remove('memuat', 'keluar');
     $('#app').hidden = true; $('#login').hidden = false;
+    if (msg) UI.goyang($('#login-msg'));
     $('#login-live').hidden = ERPH.isDemo; $('#login-demo').hidden = !ERPH.isDemo;
     $('#login-msg').textContent = msg || '';
     $('#login-msg').style.color = msg ? '#a8322a' : '';
@@ -145,12 +167,13 @@
   }
 
   async function enter() {
-    $('#login').hidden = true;
+    if ($('#app').hidden) showSplash('Menyediakan ruang kerja anda…');
     try { await loadBoot(); }
     catch (e) { showLogin(e.message); return; }
     $('#app').hidden = false;
     renderShell();
     route();
+    tutupLogin();
   }
 
   // ----------------------------------------------------------- penghala
@@ -174,6 +197,8 @@
       await page.render(inner, { args: parts.slice(1), params: new URLSearchParams(qs) });
       if (my !== token) return;
       host.replaceChildren(inner);
+      // kad muncul berturutan sekali sahaja semasa halaman dibuka (kelas dibuang supaya lukisan semula tidak beranimasi)
+      inner.classList.add('hal-masuk'); setTimeout(function () { inner.classList.remove('hal-masuk'); }, 700);
       ERPH.hydrateMedia(host);
       window.scrollTo(0, 0);
     } catch (e) {
@@ -202,6 +227,7 @@
       }
     });
     var id = null;
+    showSplash('Memeriksa log masuk…');
     try { id = await ERPH.auth.init(); }
     catch (e) { showLogin(e.message); return; }
     if (id) enter(); else showLogin();

@@ -137,11 +137,35 @@
     });
   };
 
+  // ---------------------------------------------------------------- animasi (gaya dalam app.css, bahagian "gerakan")
+  function kurangGerak() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  /** Tambah kelas sementara; dibuang dengan pemasa (bukan animationend, yang tidak terpicu jika tab tersembunyi). */
+  function kilat(el, cls, ms) {
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    clearTimeout(el['_t_' + cls]); el['_t_' + cls] = setTimeout(function () { el.classList.remove(cls); }, ms);
+  }
+  U.goyang = function (el) { if (el) kilat(el, 'goyang', 420); };
+  // riak dari titik sentuhan pada setiap butang
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest ? e.target.closest('.btn') : null; if (!b) return;
+    var r = b.getBoundingClientRect();
+    b.style.setProperty('--rx', (e.clientX - r.left) + 'px'); b.style.setProperty('--ry', (e.clientY - r.top) + 'px');
+    kilat(b, 'riak', 480);
+  }, { passive: true });
+  // medan wajib yang belum lengkap bergoyang apabila borang ditolak
+  document.addEventListener('invalid', function (e) { U.goyang(e.target); }, true);
+
+  var IKON_TOAST = {
+    ok: '<svg class="ti-anim" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M7.5 12.5l3 3 6-6.5" pathLength="1"/></svg>',
+    err: '<svg class="ti-anim" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M12 7v6M12 16.5v.2" pathLength="1"/></svg>'
+  };
+  var kiraOk = 0; // bilangan notis berjaya; digunakan oleh U.run untuk menanda butang
   U.toast = function (msg, type) {
-    var box = U.$('#toasts'), el = document.createElement('div');
-    el.className = 'toast ' + (type || '');
-    el.textContent = msg; box.appendChild(el);
-    setTimeout(function () { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(function () { el.remove(); }, 260); }, type === 'err' ? 5200 : 2800);
+    var box = U.$('#toasts'), el = document.createElement('div'), t = document.createElement('span');
+    if (type === 'ok') kiraOk++;
+    el.className = 'toast ' + (type || ''); el.setAttribute('role', type === 'err' ? 'alert' : 'status');
+    el.innerHTML = IKON_TOAST[type] || ''; t.textContent = msg; el.appendChild(t); box.appendChild(el);
+    setTimeout(function () { el.classList.add('pergi'); setTimeout(function () { el.remove(); }, 240); }, type === 'err' ? 5200 : 2800);
   };
 
   /** Modal: UI.modal({title, body, footer, wide, onClose}) → {el, close} */
@@ -153,8 +177,20 @@
       '<div class="modal-b">' + (o.body || '') + '</div>' +
       (o.footer ? '<div class="modal-f">' + o.footer + '</div>' : '') + '</div>';
     root.appendChild(back);
-    var api = { el: back, close: function () { back.remove(); document.removeEventListener('keydown', esc_); if (o.onClose) o.onClose(); } };
-    function esc_(e) { if (e.key === 'Escape' && root.lastElementChild === back) api.close(); }
+    var ditutup = false;
+    var api = { el: back, close: function () {
+      if (ditutup) return; ditutup = true;
+      document.removeEventListener('keydown', esc_);
+      // logik penutupan berjalan serta-merta; hanya paparan yang keluar beranimasi
+      if (kurangGerak()) back.remove();
+      else {
+        // butang masih "busy" = ditutup selepas berjaya disimpan (naik); selain itu dibatalkan (turun)
+        back.classList.add('tutup', back.querySelector('.btn.busy') ? 'berjaya' : 'batal'); back.setAttribute('aria-hidden', 'true');
+        setTimeout(function () { back.remove(); }, 200);
+      }
+      if (o.onClose) o.onClose();
+    } };
+    function esc_(e) { var l = U.$$('.modal-back:not(.tutup)', root); if (e.key === 'Escape' && l[l.length - 1] === back) api.close(); }
     document.addEventListener('keydown', esc_);
     back.addEventListener('mousedown', function (e) { if (e.target === back && !o.sticky) api.close(); });
     U.on(back, 'click', '[data-close]', function () { api.close(); });
@@ -179,10 +215,18 @@
 
   /** Jalankan fungsi async dengan butang "sibuk" + toast ralat. */
   U.run = async function (btn, fn) {
-    if (btn) btn.classList.add('busy');
-    try { return await fn(); }
-    catch (e) { if (e && e.code !== 'AUTH') U.toast(e.message || 'Ralat tidak diketahui', 'err'); throw e; }
-    finally { if (btn) btn.classList.remove('busy'); }
+    var n0 = kiraOk;
+    if (btn) { btn.classList.remove('jadi'); btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true'); }
+    function siap() { if (btn) { btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); } }
+    try {
+      var r = await fn(); siap();
+      if (btn && btn.isConnected && kiraOk > n0) kilat(btn, 'jadi', 1000); // butang bertukar menjadi tanda betul seketika
+      return r;
+    } catch (e) {
+      siap(); if (btn) U.goyang(btn);
+      if (e && e.code !== 'AUTH') U.toast(e.message || 'Ralat tidak diketahui', 'err');
+      throw e;
+    }
   };
 
   U.lightbox = function (src) {
