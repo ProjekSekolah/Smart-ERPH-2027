@@ -12,7 +12,7 @@
 var ERPH_CORE = (function () {
   'use strict';
 
-  var VERSI = '1.5.0';
+  var VERSI = '1.6.0';
 
   var S = { DRAF: 'Draf', HANTAR: 'Dihantar', SAH: 'Disahkan', BETUL: 'Perlu Pembetulan' };
   var JAWATAN = ['Guru Besar', 'GPK1', 'GPK HEM', 'GPK Kokurikulum', 'Guru Biasa', 'Guru Agama'];
@@ -344,27 +344,41 @@ var ERPH_CORE = (function () {
   }
 
   // ------------------------------------------------------------------ pengguna
-  function ensureUser(store, ctx) {
+  /**
+   * Kenal pasti pengguna. PENDAFTARAN TERTUTUP: hanya emel yang sudah ada dalam tab Guru (didaftarkan oleh pentadbir)
+   * atau dalam ADMIN_EMAILS dibenarkan. Akaun Google/DELIMa yang sah sahaja TIDAK mencukupi.
+   * tulis = false semasa aksi baca (tiada kunci tulis dipegang): tiada apa-apa disimpan.
+   */
+  function ensureUser(store, ctx, tulis) {
     var email = lc(ctx.email);
     if (!email) throw err('AUTH', 'Identiti pengguna tidak sah.');
     var admins = (ctx.adminEmails || []).map(lc);
     var gurus = store.all('Guru');
     var u = findBy(gurus, 'emel', email);
     var listedAdmin = admins.indexOf(email) >= 0;
+    var namaEmel = email.split('@')[0].toUpperCase();
     if (u) {
-      if (listedAdmin && u.peranan !== 'admin') { u.peranan = 'admin'; store.put('Guru', 'emel', u); }
+      var ubah = false;
+      if (listedAdmin && u.peranan !== 'admin') { u.peranan = 'admin'; ubah = true; }
+      // guru yang didaftarkan dengan emel sahaja: lengkapkan nama & gambar daripada akaun Google pada log masuk pertama
+      if (u.nama === namaEmel && clean(ctx.nama, 120) && clean(ctx.nama, 120) !== namaEmel) {
+        u.nama = clean(ctx.nama, 120); if (!u.gambar_url) u.gambar_url = clean(ctx.gambar, 500); ubah = true;
+      }
+      if (ubah && tulis) store.put('Guru', 'emel', u);
       return u;
     }
-    var anyAdmin = gurus.some(function (g) { return g.peranan === 'admin'; });
-    var jadiAdmin = listedAdmin || (!admins.length && !anyAdmin);
+    if (!listedAdmin) {
+      if (!admins.length && !gurus.some(function (g) { return g.peranan === 'admin'; })) {
+        throw err('DAFTAR', 'Sistem belum mempunyai pentadbir. Isi ADMIN_EMAILS dalam Code.gs, kemudian deploy versi baharu.');
+      }
+      throw err('DAFTAR', 'Emel ' + email + ' belum didaftarkan. Minta pentadbir sekolah menambah emel ini di Tetapan → Guru & Penyelia.');
+    }
     u = {
-      emel: email,
-      nama: clean(ctx.nama, 120) || email.split('@')[0].toUpperCase(),
-      telefon: '', jawatan: jadiAdmin ? 'Guru Besar' : 'Guru Biasa',
-      peranan: jadiAdmin ? 'admin' : 'guru', penyelia: '', subjek_diajar: '', kelas_diajar: '',
+      emel: email, nama: clean(ctx.nama, 120) || namaEmel,
+      telefon: '', jawatan: 'Guru Besar', peranan: 'admin', penyelia: '', subjek_diajar: '', kelas_diajar: '',
       gambar_url: clean(ctx.gambar, 500), aktif: 'ya', dicipta: ctx.nowIso
     };
-    store.add('Guru', u);
+    if (tulis) store.add('Guru', u);
     return u;
   }
 
@@ -1113,7 +1127,11 @@ var ERPH_CORE = (function () {
       if (pg && pg.penyelia === g.emel) throw err('SAH', pg.nama + ' sudah diselia oleh ' + g.nama + '. Dua penyelia tidak boleh saling menyelia.');
       g.penyelia = py;
     }
-    if (p.aktif !== undefined) g.aktif = p.aktif === 'tidak' || p.aktif === false ? 'tidak' : 'ya';
+    if (p.aktif !== undefined) {
+      var sekat = p.aktif === 'tidak' || p.aktif === false;
+      if (sekat && g.emel === u.emel) throw err('SAH', 'Anda tidak boleh menyekat akaun sendiri.');
+      g.aktif = sekat ? 'tidak' : 'ya';
+    }
     if (p.nama !== undefined && clean(p.nama, 120)) g.nama = clean(p.nama, 120);
     store.put('Guru', 'emel', g);
     return fullGuru(g);
@@ -1334,8 +1352,8 @@ var ERPH_CORE = (function () {
   function handle(store, ctx, action, payload) {
     var fn = A[action];
     if (!fn) throw err('TIADA_AKSI', 'Aksi tidak dikenali: ' + action);
-    var u = ensureUser(store, ctx);
-    if (u.aktif === 'tidak') throw err('DISEKAT', 'Akaun anda telah dinyahaktifkan. Sila hubungi pentadbir.');
+    var u = ensureUser(store, ctx, isWrite(action));
+    if (u.aktif === 'tidak') throw err('DISEKAT', 'Akaun anda telah disekat. Sila hubungi pentadbir.');
     return fn(store, ctx, u, payload || {});
   }
   function isWrite(action) { return !BACA[action]; }

@@ -157,6 +157,15 @@
           });
         }
         el.addEventListener('click', function (e) {
+          var sk = e.target.closest('[data-sekat]');
+          if (sk) {
+            var g = list.filter(function (x) { return x.emel === sk.dataset.sekat; })[0], buka = g.aktif === 'tidak';
+            (buka ? Promise.resolve(true) : UI.confirm({ title: 'Sekat akaun', message: g.nama + ' (' + g.emel + ') tidak akan dapat masuk ke sistem lagi. RPH dan rekodnya tidak dipadam.', ok: 'Sekat', danger: true })).then(function (ya) {
+              if (!ya) return;
+              return UI.run(sk, async function () { await ERPH.api('guru.kemaskini', { emel: g.emel, aktif: buka ? 'ya' : 'tidak' }); await ERPH.refreshBoot(); await load(); UI.toast(buka ? 'Akaun diaktifkan semula.' : 'Akaun disekat.', 'ok'); });
+            }).catch(function () { });
+            return;
+          }
           var b = e.target.closest('[data-seliaan]'); if (!b) return;
           var p = list.filter(function (g) { return g.emel === b.dataset.seliaan; })[0]; if (p) dialogSeliaan(p);
         });
@@ -165,13 +174,14 @@
           el.innerHTML = '<div class="card-h"><h2>Guru &amp; Penyelia</h2><span class="chip">' + list.length + ' guru</span></div>' +
             '<p class="hint" style="margin:-4px 0 10px">Tetapkan peranan dan penyelia (pentadbir yang menyemak &amp; mengesahkan RPH guru di bawah seliaan).</p>' +
             '<div class="mini-list" style="max-height:330px">' + list.map(function (g) {
-              return '<div class="guru-row" data-e="' + esc(g.emel) + '" style="' + (g.aktif === 'tidak' ? 'opacity:.55' : '') + '"><div style="min-width:0"><b style="color:var(--navy);font-size:12.5px">' + esc(g.nama) + '</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">' + esc(g.emel) + (g.aktif === 'tidak' ? ' · tidak aktif' : '') + '</div></div>' +
+              return '<div class="guru-row" data-e="' + esc(g.emel) + '" style="' + (g.aktif === 'tidak' ? 'opacity:.55' : '') + '"><div style="min-width:0"><b style="color:var(--navy);font-size:12.5px">' + esc(g.nama) + '</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">' + esc(g.emel) + (g.aktif === 'tidak' ? ' · disekat' : '') + '</div>' +
+                (g.emel === ERPH.S.user.emel ? '' : '<button class="link-sekat" data-sekat="' + esc(g.emel) + '" type="button">' + (g.aktif === 'tidak' ? 'Aktifkan semula' : 'Sekat') + '</button>') + '</div>' +
                 '<select data-f="peranan">' + UI.options([{ v: 'guru', l: 'Guru' }, { v: 'penyelia', l: 'Penyelia' }, { v: 'admin', l: 'Admin' }], g.peranan) + '</select>' +
                 '<select data-f="penyelia"' + (g.peranan !== 'guru' && g.peranan !== 'penyelia' ? ' disabled' : '') + '>' + UI.options(pent.filter(function (p) { return p.emel !== g.emel; }).map(function (p) { return { v: p.emel, l: p.nama }; }), g.penyelia, '— tiada penyelia —') + '</select></div>';
             }).join('') + '</div>' +
             seliaanHtml(pent) +
-            '<hr class="sep"><form id="f-gtambah" class="row" style="flex-wrap:nowrap"><input name="emel" type="email" placeholder="emel guru (pra-daftar)" required><input name="nama" placeholder="Nama (pilihan)"><button class="btn" type="submit">' + UI.icon('plus') + 'Tambah</button></form>' +
-            '<div class="hint">Guru lain akan didaftar secara automatik apabila mereka log masuk buat kali pertama.</div>';
+            '<hr class="sep"><form id="f-gtambah" class="row" style="flex-wrap:nowrap"><input name="emel" type="email" placeholder="emel guru" required><input name="nama" placeholder="Nama (pilihan)"><button class="btn" type="submit">' + UI.icon('plus') + 'Tambah</button></form>' +
+            '<div class="hint">Hanya emel dalam senarai ini boleh masuk. Sekat akaun yang anda tidak kenali.</div>';
         }
         el.addEventListener('change', function (e) {
           var s = e.target.closest('[data-f]'); if (!s) return;

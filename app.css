@@ -314,6 +314,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .mini-item.hov { cursor: pointer; } .mini-item.hov:hover { background: #f6fbfa; }
 .guru-row { display: grid; grid-template-columns: minmax(0, 1fr) 118px 150px; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid #edf3f2; }
 .guru-row select { padding: 5px 8px; font-size: 12px; }
+#c-guru .mini-list { container-type: inline-size; }
+@container (max-width: 540px) { .guru-row { grid-template-columns: 1fr 1fr; } .guru-row > :first-child { grid-column: 1 / -1; } }
+.link-sekat { background: none; border: 0; padding: 2px 0; font-size: 11.5px; font-weight: 600; color: var(--red); cursor: pointer; text-decoration: underline; }
 .tree { font-family: var(--mono); font-size: 12px; background: var(--teal-50); border-radius: 12px; padding: 12px 14px; color: var(--navy); line-height: 1.7; white-space: pre; overflow: auto; }
 
 /* ---------- modal / toast ---------- */

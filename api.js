@@ -131,7 +131,7 @@
   function loadDb() {
     if (memDb) return memDb;
     var s = lsGet(DB_KEY);
-    if (s) { try { memDb = JSON.parse(s); return memDb; } catch (e) { /* jana semula */ } }
+    if (s) { try { memDb = JSON.parse(s); Object.keys(C.SCHEMA).forEach(function (t) { if (!memDb[t]) memDb[t] = []; }); return memDb; } catch (e) { /* jana semula */ } }
     memDb = seed(); saveDb(); return memDb;
   }
   function saveDb() { if (!lsSet(DB_KEY, JSON.stringify(memDb))) { /* storan penuh: kekal dalam memori */ } }
@@ -166,6 +166,11 @@
       out = { url: '', nama: 'demo.pdf', folder: '', demo: true };
     } else if (action === 'sistem.segerak') {
       out = { sheet_url: '', folder_url: '', folder_guru: db.Guru.length, kiraan: C.handle(store, ctx, 'sistem.kiraan', {}), demo: true };
+    } else if (action === 'sistem.sandaranInfo') {
+      C.handle(store, ctx, 'sistem.adminCek', {});
+      out = { masa: '', lewat: false, url: '', folder_url: '', bilangan: 0, ralat: '', hari: 7, simpan: 8 };
+    } else if (action === 'sistem.sandaran') {
+      throw Object.assign(new Error('Sandaran ke Google Drive tersedia dalam mod live sahaja.'), { code: 'DEMO' });
     } else if (action === 'pustaka.importDskp') {
       throw Object.assign(new Error('Import DSKP daripada Google Sheet tersedia dalam mod live. Dalam demo, gunakan tampal pukal.'), { code: 'DEMO' });
     } else {
@@ -185,7 +190,13 @@
   function initSupabase() {
     if (sb) return Promise.resolve(sb);
     if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !cfg.API_URL) {
-      return Promise.reject(new Error('Konfigurasi belum lengkap. Isi SUPABASE_URL, SUPABASE_ANON_KEY dan API_URL dalam js/config.js.'));
+      return Promise.reject(new Error('Konfigurasi belum lengkap. Isi SUPABASE_URL, SUPABASE_ANON_KEY dan API_URL dalam config.js.'));
+    }
+    if (/GANTI/i.test(cfg.SUPABASE_URL + cfg.SUPABASE_ANON_KEY + cfg.API_URL)) {
+      return Promise.reject(new Error('config.js masih mengandungi nilai contoh (GANTI...). Isi SUPABASE_URL, SUPABASE_ANON_KEY dan API_URL yang sebenar.'));
+    }
+    if (/^sb_secret_|service_role/i.test(cfg.SUPABASE_ANON_KEY)) {
+      return Promise.reject(new Error('Kunci rahsia (sb_secret_ / service_role) tidak boleh diletakkan dalam config.js. Guna kunci "Publishable" (sb_publishable_...) atau "anon public" sahaja, dan jana semula kunci rahsia di Supabase.'));
     }
     return UI.loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js').then(function () {
       sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
@@ -200,12 +211,27 @@
     return { email: String(s.user.email || '').toLowerCase(), name: m.full_name || m.name || '', avatar: m.avatar_url || m.picture || '', uid: s.user.id };
   }
 
+  var TIADA_AKAUN = 'Akaun ini belum didaftarkan untuk sistem ini. Minta pentadbir sekolah mendaftarkan emel anda dahulu.';
+  /** Supabase memulangkan ralat log masuk melalui URL (?error=... atau #error=...). Pulangkan mesej BM, kemudian bersihkan URL. */
+  function ralatUrl() {
+    var p = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    var g = function (k) { return p.get(k) || h.get(k) || ''; };
+    if (!g('error') && !g('error_code')) return '';
+    var kod = g('error_code'), teks = g('error_description');
+    history.replaceState(null, '', location.pathname);
+    if (kod === 'signup_disabled' || /signups? not allowed/i.test(teks)) return TIADA_AKAUN;
+    if (kod === 'otp_expired') return 'Pautan log masuk telah luput atau sudah digunakan. Minta pautan baharu.';
+    return 'Log masuk tidak berjaya. Sila cuba lagi.';
+  }
+
   ERPH.auth = {
     identity: null,
     init: async function () {
       if (ERPH.isDemo) { ERPH.auth.identity = demoIdentity(); return ERPH.auth.identity; }
+      var ralat = ralatUrl();
       var c = await initSupabase(), r = await c.auth.getSession();
       ERPH.auth.identity = sessIdentity(r.data.session);
+      if (ralat && !ERPH.auth.identity) throw new Error(ralat);
       return ERPH.auth.identity;
     },
     loginGoogle: async function () {
@@ -217,8 +243,8 @@
     },
     loginEmail: async function (email) {
       var c = await initSupabase();
-      var r = await c.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname } });
-      if (r.error) throw r.error;
+      var r = await c.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
+      if (r.error) throw /signups? not allowed/i.test(r.error.message || '') ? new Error(TIADA_AKAUN) : r.error;
     },
     demoLogin: function (emel) { ERPH.demoSwitch(emel); ERPH.auth.identity = demoIdentity(); return ERPH.auth.identity; },
     logout: async function () {
