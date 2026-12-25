@@ -220,7 +220,6 @@
     var kod = g('error_code'), teks = g('error_description');
     history.replaceState(null, '', location.pathname);
     if (kod === 'signup_disabled' || /signups? not allowed/i.test(teks)) return TIADA_AKAUN;
-    if (kod === 'otp_expired') return 'Pautan log masuk telah luput atau sudah digunakan. Minta pautan baharu.';
     return 'Log masuk tidak berjaya. Sila cuba lagi.';
   }
 
@@ -240,11 +239,6 @@
       var qp = { prompt: 'select_account' }; if (cfg.DOMAIN_GOOGLE) qp.hd = cfg.DOMAIN_GOOGLE;
       var r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back, queryParams: qp } });
       if (r.error) throw r.error;
-    },
-    loginEmail: async function (email) {
-      var c = await initSupabase();
-      var r = await c.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
-      if (r.error) throw /signups? not allowed/i.test(r.error.message || '') ? new Error(TIADA_AKAUN) : r.error;
     },
     demoLogin: function (emel) { ERPH.demoSwitch(emel); ERPH.auth.identity = demoIdentity(); return ERPH.auth.identity; },
     logout: async function () {

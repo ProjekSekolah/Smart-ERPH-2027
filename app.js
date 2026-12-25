@@ -79,16 +79,7 @@
       ERPH.auth.demoLogin(b.getAttribute('data-demo')); enter();
     });
     $('#btn-google').addEventListener('click', function () {
-      UI.run($('#btn-google'), function () { return ERPH.auth.loginGoogle(); }).catch(function (e) { $('#login-msg').textContent = e.message; });
-    });
-    $('#form-otp').addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var em = $('#otp-email').value.trim();
-      UI.run($('#form-otp button'), async function () {
-        await ERPH.auth.loginEmail(em);
-        $('#login-msg').style.color = '#0b6b4a';
-        $('#login-msg').textContent = 'Pautan log masuk telah dihantar ke ' + em + '. Semak emel anda.';
-      }).catch(function (e) { $('#login-msg').style.color = '#a8322a'; $('#login-msg').textContent = e.message; });
+      UI.run($('#btn-google'), function () { return ERPH.auth.loginGoogle(); }).catch(function (e) { $('#login-msg').style.color = '#a8322a'; $('#login-msg').textContent = e.message; });
     });
     ERPH.onAuthError = function (e) { showLogin(e.message); };
   }
