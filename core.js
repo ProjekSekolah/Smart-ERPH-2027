@@ -131,9 +131,10 @@ var ERPH_CORE = (function () {
     return 'BM';
   }
   /**
-   * Prompt untuk AI percuma pilihan guru (ChatGPT / Gemini / Claude) bagi menulis "Aktiviti PdPc".
+   * Prompt untuk AI percuma pilihan guru (ChatGPT / Gemini / Claude) bagi menulis "Aktiviti PdPc",
+   * atau Objektif + Kriteria Kejayaan + Aktiviti sekali gus (o.penuh). Jawapan penuh diasingkan oleh asingkanAI().
    * Hanya subjek, tahun, tajuk dan standard dihantar — tiada nama murid atau maklumat peribadi.
-   * r = medan RPH; o = { pendekatan, catatan } (pilihan).
+   * r = medan RPH; o = { penuh, pendekatan, catatan } (pilihan).
    */
   function promptAktiviti(r, o) {
     r = r || {}; o = o || {};
@@ -148,7 +149,7 @@ var ERPH_CORE = (function () {
     var L = [];
     function ringkas(v, n) { return str(v).trim().replace(/\s*\n\s*/g, '; ').slice(0, n || 600); }
     function add(k, v, n) { var t = ringkas(v, n); if (t) L.push('- ' + k + ': ' + t); }
-    L.push('Anda ialah guru berpengalaman dan pakar pedagogi sekolah rendah di Malaysia yang arif dengan DSKP KSSR (Semakan 2017). Bantu saya menulis bahagian "Aktiviti PdPc" bagi Rancangan Pengajaran Harian (RPH).');
+    L.push('Anda ialah guru berpengalaman dan pakar pedagogi sekolah rendah di Malaysia yang arif dengan DSKP KSSR (Semakan 2017). Bantu saya menulis bahagian ' + (o.penuh ? '"Objektif Pembelajaran", "Kriteria Kejayaan" dan "Aktiviti PdPc"' : '"Aktiviti PdPc"') + ' bagi Rancangan Pengajaran Harian (RPH).');
     L.push('');
     L.push('MAKLUMAT PENGAJARAN');
     add('Mata pelajaran', r.subjek, 150);
@@ -165,19 +166,63 @@ var ERPH_CORE = (function () {
     L.push('ARAHAN');
     var n = 1;
     function arah(t) { L.push((n++) + '. ' + t); }
+    if (o.penuh) {
+      arah('Tulis tiga bahagian yang saling berkait: kriteria mengukur objektif, dan aktiviti membawa murid mencapai objektif itu.');
+      arah('Objektif: 1 hingga 2 objektif yang terus berdasarkan Standard Pembelajaran di atas, boleh dicapai dalam satu sesi, dan bermula dengan kata kerja yang boleh diperhatikan (bukan "memahami" atau "mengetahui").');
+      arah('Kriteria kejayaan: 2 hingga 3 kriteria yang boleh diukur (sebut bilangan atau tahap, contohnya "sekurang-kurangnya 3 daripada 5") dan sepadan dengan objektif.');
+      if (str(r.objektif).trim() || str(r.kriteria).trim()) arah('Objektif atau kriteria yang sudah diberi di atas ialah draf guru. Kekalkan maksudnya dan kemaskan ayatnya sahaja.');
+      arah('Jangan ubah, tambah atau reka nombor standard DSKP.');
+    }
     arah('Tulis aktiviti PdPc dari awal hingga akhir dalam satu aliran: set induksi, aktiviti utama langkah demi langkah, dan penutup / rumusan.');
     if (minit) arah('Letakkan anggaran minit bagi setiap peringkat; jumlahnya mesti sama dengan tempoh pengajaran (' + minit + ' minit).');
-    arah('Aktiviti mesti terus mencapai Standard Pembelajaran dan objektif di atas, dan murid terlibat secara aktif (bukan guru bercakap sepanjang masa).');
+    arah('Aktiviti mesti terus mencapai Standard Pembelajaran dan objektif' + (o.penuh ? '' : ' di atas') + ', dan murid terlibat secara aktif (bukan guru bercakap sepanjang masa).');
     arah('Sesuai untuk murid' + (tahunTeks ? ' ' + tahunTeks : '') + ' dan guna bahan yang mudah didapati di bilik darjah (papan putih, kad, buku teks, lembaran kerja).');
     arah('Bahasa jawapan: ' + bahasa + '.');
     arah('Gunakan teks biasa sahaja dengan penomboran 1., 2., 3. Jangan guna jadual, tanda ** atau #, atau emoji.');
-    arah('Ringkas dan padat, tidak melebihi 250 patah perkataan supaya muat dalam ruang RPH.');
-    arah('Tulis aktiviti sahaja. Jangan tambah objektif, penilaian, refleksi atau tajuk lain. Jangan reka nama murid atau sekolah.');
+    arah((o.penuh ? 'Aktiviti ringkas' : 'Ringkas') + ' dan padat, tidak melebihi 250 patah perkataan supaya muat dalam ruang RPH.');
+    arah(o.penuh ? 'Jangan tambah refleksi atau bahagian lain. Jangan reka nama murid atau sekolah.'
+      : 'Tulis aktiviti sahaja. Jangan tambah objektif, penilaian, refleksi atau tajuk lain. Jangan reka nama murid atau sekolah.');
     arah('Jika maklumat tidak lengkap, teruskan dengan andaian yang munasabah tanpa bertanya soalan.');
+    if (o.penuh) {
+      L.push('', 'FORMAT JAWAPAN');
+      L.push('Ikut format ini dengan tepat. Kekalkan tiga penanda dalam kurungan siku seperti di bawah (jangan terjemah), setiap satu pada barisnya sendiri. Jangan tulis ayat pembuka atau penutup.', '');
+      L.push('[OBJEKTIF]', '(tulis objektif di sini)', '', '[KRITERIA]', '(tulis kriteria kejayaan di sini)', '', '[AKTIVITI]', '(tulis aktiviti PdPc di sini)');
+    }
     return L.join('\n');
+  }
+  /**
+   * Asingkan jawapan AI kepada { objektif, kriteria, aktiviti } mengikut penanda [OBJEKTIF] [KRITERIA] [AKTIVITI].
+   * Jika tiada penanda, tajuk biasa pada baris sendiri diterima (BM, Inggeris, Jawi, Arab). Bahagian yang tidak dijumpai tidak disertakan.
+   */
+  var TAJUK_AI = [
+    ['objektif', '(?:objektif(?: pembelajaran)?|(?:learning )?objectives?|او?بجيکتي[فۏ](?: ڤمبلاجرن)?|(?:ال)?[أا]هداف(?: التعلم| التعليمية)?|(?:ال)?هدف)'],
+    ['kriteria', '(?:kriteria(?: kejayaan)?|success criteria|کر[ي]?تريا(?: کجاياءن)?|معايير النجاح)'],
+    ['aktiviti', '(?:aktiviti(?: pdpc| pdp| pengajaran dan pembelajaran)?|(?:learning )?activit(?:y|ies)|اکتي[ۏف]يتي(?: ڤ\\.?د\\.?ڤ\\.?(?:چ\\.?)?)?|(?:ال)?[أا]نشطة(?: التعليمية)?)']
+  ];
+  function asingkanAI(t) {
+    // samakan kaf Arab (U+0643) dengan kaf Jawi (U+06A9) hanya semasa mengecam tajuk
+    var baris = buangMarkdown(t).split('\n'), mula = '^[\\s\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*(?:(?:\\d+|[a-c])[.)]\\s*)?', ekor = '[\\s\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*';
+    function cuba(kurung) {
+      var o = {}, kini = '', jumpa = false;
+      baris.forEach(function (b) {
+        var uji = b.replace(/\u0643/g, '\u06a9'), i, m;
+        for (i = 0; i < TAJUK_AI.length; i++) {
+          m = new RegExp(mula + (kurung ? '\\\\?[\\[\\u3010]\\s*' + TAJUK_AI[i][1] + '\\s*\\\\?[\\]\\u3011]' + ekor + ':?' : TAJUK_AI[i][1] + ekor + '(?::|$)'), 'i').exec(uji);
+          if (m && !(TAJUK_AI[i][0] in o)) { kini = TAJUK_AI[i][0]; o[kini] = [b.slice(m[0].length)]; jumpa = true; return; }
+        }
+        if (kini) o[kini].push(b);
+      });
+      if (!jumpa) return null;
+      Object.keys(o).forEach(function (k) { var s = o[k].join('\n').replace(/\n{3,}/g, '\n\n').trim(); if (s) o[k] = s; else delete o[k]; });
+      return o;
+    }
+    return cuba(true) || cuba(false) || {};
   }
   /** Bersihkan jawapan AI daripada tanda markdown supaya kemas dalam RPH/PDF. */
   function bersihkanAI(t) {
+    return buangMarkdown(t).replace(/^aktiviti( pdpc| pdp)?[ \t]*:?[ \t]*\n+/i, '').trim(); // tajuk "Aktiviti PdPc" yang sering ditulis AI di baris pertama
+  }
+  function buangMarkdown(t) {
     var s = String(t === null || t === undefined ? '' : t).replace(/\r\n?/g, '\n');
     s = s.replace(/```[a-z]*\n?/gi, '');
     s = s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
@@ -185,9 +230,7 @@ var ERPH_CORE = (function () {
     s = s.replace(/^[ \t]*[*•▪●][ \t]+/gm, '- ');
     s = s.replace(/^[ \t]*-{3,}[ \t]*$/gm, '');
     s = s.replace(/\*(\S[^*\n]*?)\*/g, '$1');
-    s = s.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
-    s = s.replace(/^aktiviti( pdpc| pdp)?[ \t]*:?[ \t]*\n+/i, ''); // tajuk "Aktiviti PdPc" yang sering ditulis AI di baris pertama
-    return s.trim();
+    return s.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
   }
   /** Agama murid: 'Islam' | 'Bukan Islam' | '' (belum ditetapkan). Menerima Muslim/Moral/Kristian/Buddha/Hindu/Sikh/Lain dsb. */
   function normAgama(v) {
@@ -1361,6 +1404,6 @@ var ERPH_CORE = (function () {
   return {
     VERSI: VERSI, SCHEMA: SCHEMA, S: S, JAWATAN: JAWATAN, HARI: HARI, TETAPAN_ASAL: TETAPAN_ASAL,
     handle: handle, isWrite: isWrite, actions: Object.keys(A),
-    util: { addDays: addDays, weekday: weekday, normTime: normTime, parseHari: parseHari, tahunDariKelas: tahunDariKelas, teka_templat: teka_templat, templatDariBahasa: templatDariBahasa, tahunPadan: tahunPadan, normAgama: normAgama, kumpulanSubjek: kumpulanSubjek, promptAktiviti: promptAktiviti, bersihkanAI: bersihkanAI, dn: dn }
+    util: { addDays: addDays, weekday: weekday, normTime: normTime, parseHari: parseHari, tahunDariKelas: tahunDariKelas, teka_templat: teka_templat, templatDariBahasa: templatDariBahasa, tahunPadan: tahunPadan, normAgama: normAgama, kumpulanSubjek: kumpulanSubjek, promptAktiviti: promptAktiviti, bersihkanAI: bersihkanAI, asingkanAI: asingkanAI, dn: dn }
   };
 })();

@@ -325,10 +325,9 @@
           muatTajuk();
         });
         // ---- Bantu tulis dengan AI: menyediakan prompt untuk AI percuma pilihan guru (tiada kunci/token/kos dalam sistem ini)
-        var aktWrap = modal.el.querySelector('[data-w="aktiviti"]');
-        aktWrap.querySelector('label').insertAdjacentHTML('afterend',
-          '<div class="ai-row"><button class="btn sm" type="button" id="btn-ai">' + UI.icon('sparkle') + 'Bantu tulis dengan AI</button>' +
-          '<span class="hint">Percuma — guna akaun AI anda sendiri (ChatGPT, Gemini atau Claude).</span></div>');
+        modal.el.querySelector('[data-w="objektif"]').insertAdjacentHTML('beforebegin',
+          '<div class="field full ai-row" style="margin:4px 0 8px"><button class="btn sm" type="button" id="btn-ai">' + UI.icon('sparkle') + 'Bantu tulis dengan AI</button>' +
+          '<span class="hint">Objektif, kriteria dan aktiviti sekali gus. Percuma, guna akaun AI anda sendiri (ChatGPT, Gemini atau Claude).</span></div>');
         function salinTeks(t) {
           if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(function () { return salinLama(t); });
           return Promise.resolve(salinLama(t));
@@ -338,14 +337,18 @@
           var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } x.remove(); return ok;
         }
         modal.el.querySelector('#btn-ai').addEventListener('click', function () {
-          if (!ERPH_CORE.util.promptAktiviti || !ERPH_CORE.util.bersihkanAI) { UI.toast('Fail core.js di GitHub masih versi lama. Muat naik core.js terbaru, kemudian tekan Ctrl+Shift+R.', 'err'); return; }
+          if (!ERPH_CORE.util.promptAktiviti || !ERPH_CORE.util.asingkanAI) { UI.toast('Fail core.js di GitHub masih versi lama. Muat naik core.js terbaru, kemudian tekan Ctrl+Shift+R.', 'err'); return; }
           var pend = ['Pembelajaran berasaskan inkuiri', 'Pembelajaran berasaskan permainan', 'Pembelajaran koperatif (kumpulan)', 'Pembelajaran berasaskan projek', 'Bercerita / main peranan', 'Pembelajaran kontekstual', 'Pemulihan (murid lemah)', 'Pengayaan (murid cemerlang)'];
-
+          var BAHAGIAN = [['objektif', 'Objektif Pembelajaran'], ['kriteria', 'Kriteria Kejayaan'], ['aktiviti', 'Aktiviti PdPc']];
+          // objektif dan kriteria sudah ditulis guru -> cadangkan aktiviti sahaja
+          var penuh = !(f.objektif.value.trim() && f.kriteria.value.trim());
           var ai = UI.modal({
-            title: 'Bantu tulis Aktiviti PdPc dengan AI', wide: true, sticky: true,
-            body: '<ol class="ai-steps"><li>Semak prompt di bawah (boleh diubah suai). Hasil lebih tepat jika Standard Pembelajaran dan objektif sudah diisi.</li>' +
+            title: 'Bantu tulis dengan AI', wide: true, sticky: true,
+            body: '<div class="field full"><label>Apa yang mahu ditulis?</label><div class="seg" id="ai-mod" style="flex-wrap:wrap"><button type="button" data-m="penuh">Objektif, kriteria dan aktiviti</button><button type="button" data-m="aktiviti">Aktiviti sahaja</button></div></div>' +
+              (f.standard_pembelajaran.value.trim() ? '' : '<div class="alert warn" style="margin:10px 0"><div class="grow"><b>Standard Pembelajaran masih kosong</b>Pilih standard daripada DSKP dahulu supaya objektif dan aktiviti yang ditulis AI tepat.</div></div>') +
+              '<ol class="ai-steps" style="margin-top:12px"><li>Semak prompt di bawah (boleh diubah suai).</li>' +
               '<li>Tekan <b>Salin &amp; buka</b> pada AI pilihan anda, kemudian <b>tampal</b> prompt (Ctrl+V, atau tekan lama → Tampal) dan hantar.</li>' +
-              '<li>Salin jawapan AI, tampal di kotak <b>Jawapan AI</b> di bawah, kemudian tekan <b>Masukkan ke Aktiviti PdPc</b>.</li></ol>' +
+              '<li>Salin jawapan AI, tampal di kotak <b>Jawapan AI</b> di bawah, semak bahagian yang dikesan, kemudian tekan <b>Masukkan ke RPH</b>.</li></ol>' +
               '<div class="fgrid"><div class="field"><label>Pendekatan (pilihan)</label><select id="ai-pend">' + UI.options(pend, '', '— biar AI cadangkan —') + '</select></div>' +
               '<div class="field"><label>Catatan tambahan (pilihan)</label><input id="ai-cat" maxlength="300" placeholder="cth: kelas besar, tiada projektor"></div></div>' +
               '<div class="field full"><label>Prompt untuk AI</label><textarea id="ai-prompt" class="ai-prompt" rows="9"></textarea></div>' +
@@ -353,13 +356,35 @@
               '<a class="btn sm" data-ai href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>' +
               '<a class="btn sm" data-ai href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini</a>' +
               '<a class="btn sm" data-ai href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude</a></div>' +
-              '<div class="field full"><label>Jawapan AI (tampal di sini)</label><textarea id="ai-jwp" rows="8" placeholder="Tampal jawapan AI di sini…"></textarea>' +
+              '<div class="field full"><label>Jawapan AI (tampal di sini)</label><textarea id="ai-jwp" rows="8" class="' + (f.tulisan.value !== 'Rumi' ? 'rtl' : '') + '" placeholder="Tampal keseluruhan jawapan AI di sini…"></textarea>' +
+              '<div id="ai-kesan" aria-live="polite"></div>' +
               '<div class="hint">Tanda markdown (** dan #) akan dibuang secara automatik. Semak jawapan supaya selaras dengan DSKP dan sesuai dengan kelas anda. Jangan masukkan nama murid atau maklumat peribadi.</div></div>',
-            footer: '<button class="btn" data-close type="button">Tutup</button><button class="btn teal" type="button" id="ai-guna">' + UI.icon('check') + 'Masukkan ke Aktiviti PdPc</button>'
+            footer: '<button class="btn" data-close type="button">Tutup</button><button class="btn teal" type="button" id="ai-guna">' + UI.icon('check') + 'Masukkan ke RPH</button>'
           });
           var $a = function (s) { return ai.el.querySelector(s); };
-          function jana() { $a('#ai-prompt').value = ERPH_CORE.util.promptAktiviti(medan(), { pendekatan: $a('#ai-pend').value, catatan: $a('#ai-cat').value }); }
-          jana();
+          function jana() { $a('#ai-prompt').value = ERPH_CORE.util.promptAktiviti(medan(), { penuh: penuh, pendekatan: $a('#ai-pend').value, catatan: $a('#ai-cat').value }); }
+          function mod(p) { penuh = p; UI.$$('#ai-mod button', ai.el).forEach(function (b) { var on = (b.dataset.m === 'penuh') === p; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); jana(); kesan(); }
+          // Bahagian yang dikesan dalam jawapan. Kotak RPH yang sudah berisi tidak ditanda, jadi tidak ditimpa tanpa pilihan guru.
+          var hasil = {};
+          function kesan() {
+            var t = $a('#ai-jwp').value, el = $a('#ai-kesan'), nota = '';
+            hasil = ERPH_CORE.util.asingkanAI(t);
+            if (!Object.keys(hasil).length) {
+              var semua = ERPH_CORE.util.bersihkanAI(t); hasil = semua ? { aktiviti: semua } : {};
+              if (semua && penuh) nota = 'Penanda [OBJEKTIF], [KRITERIA] dan [AKTIVITI] tidak dijumpai, jadi semua teks dikira sebagai Aktiviti PdPc. Tambah penanda itu dalam teks di atas untuk mengasingkannya.';
+            } else if (penuh) {
+              var tiada = BAHAGIAN.filter(function (b) { return !hasil[b[0]]; }).map(function (b) { return b[1]; });
+              if (tiada.length) nota = 'Tidak dijumpai dalam jawapan: ' + tiada.join(', ') + '.';
+            }
+            el.innerHTML = BAHAGIAN.filter(function (b) { return hasil[b[0]]; }).map(function (b) {
+              var isi = !!f[b[0]].value.trim();
+              return '<label style="display:flex;gap:9px;align-items:flex-start;margin:8px 0 0;font-weight:400;cursor:pointer"><input type="checkbox" data-bhg="' + b[0] + '"' + (isi ? '' : ' checked') + ' style="width:18px;height:18px;flex:none;margin:1px 0 0">' +
+                '<span><b>' + b[1] + '</b><br><span class="hint" style="margin:0">' + (isi ? 'Sudah ada teks anda. Tanda untuk menggantikannya.' : 'Kotak masih kosong, akan diisi.') + '</span></span></label>';
+            }).join('') + (nota ? '<div class="hint" style="color:var(--amber, #b45309);margin-top:8px">' + esc(nota) + '</div>' : '');
+          }
+          UI.on(ai.el, 'click', '#ai-mod button', function (e, b) { mod(b.dataset.m === 'penuh'); });
+          $a('#ai-jwp').addEventListener('input', kesan);
+          mod(penuh);
           $a('#ai-pend').addEventListener('change', jana); $a('#ai-cat').addEventListener('change', jana);
           function salin() {
             return Promise.resolve(salinTeks($a('#ai-prompt').value)).then(function (ok) {
@@ -369,14 +394,12 @@
           }
           $a('#ai-salin').addEventListener('click', salin);
           UI.$$('a[data-ai]', ai.el).forEach(function (a) { a.addEventListener('click', function () { salin(); }); });
-          $a('#ai-guna').addEventListener('click', async function () {
-            var t = ERPH_CORE.util.bersihkanAI($a('#ai-jwp').value);
-            if (!t) { UI.toast('Tampal jawapan AI dahulu.'); $a('#ai-jwp').focus(); return; }
-            if (f.aktiviti.value.trim()) {
-              var ya = await UI.confirm({ title: 'Gantikan Aktiviti PdPc?', message: 'Kotak Aktiviti PdPc sudah ada kandungan. Gantikan dengan jawapan AI?', note: 'Pilih Batal untuk mengekalkan teks sedia ada.', ok: 'Gantikan' });
-              if (!ya) return;
-            }
-            f.aktiviti.value = t; ai.close(); UI.toast('Dimasukkan. Semak dan ubah suai sebelum menyimpan.', 'ok'); f.aktiviti.focus();
+          $a('#ai-guna').addEventListener('click', function () {
+            if (!Object.keys(hasil).length) { UI.toast('Tampal jawapan AI dahulu.'); $a('#ai-jwp').focus(); return; }
+            var pilih = UI.$$('[data-bhg]:checked', ai.el).map(function (x) { return x.dataset.bhg; });
+            if (!pilih.length) { UI.toast('Tanda bahagian yang mahu dimasukkan.'); $a('[data-bhg]').focus(); return; }
+            pilih.forEach(function (k) { f[k].value = hasil[k]; });
+            ai.close(); UI.toast('Dimasukkan: ' + BAHAGIAN.filter(function (b) { return pilih.indexOf(b[0]) >= 0; }).map(function (b) { return b[1]; }).join(', ') + '. Semak sebelum menyimpan.', 'ok'); f[pilih[0]].focus();
           });
         });
 
