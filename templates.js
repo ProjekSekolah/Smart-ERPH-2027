@@ -4,7 +4,7 @@
  * Susun atur mengikut templat rasmi sekolah:
  *   • "RPH BM dan BI.docx"   -> templat BM & BI (satu susun atur, label Bahasa Melayu)
  *   • "RPH JAWI dan ARAB.docx" -> templat JAWI & ARAB (satu susun atur, label Jawi, kanan-ke-kiri, fon Amiri)
- * Logo: Jata Negara (img/jata.png, diambil daripada templat).
+ * Logo: Jata Negara (jata.png, diambil daripada templat).
  */
 (function () {
   'use strict';
@@ -24,7 +24,7 @@
     nama: 'نام ڬورو', tarikh: 'تاريخ', hari: 'هاري', masa: 'ماس',
     subjek: 'سوبجيك', kelas: 'درجه /تيڠکتن', tajuk: 'تاجوق',
     sk: 'ستندرد کاندوڠن', sp: 'ستندرد ڤمبلاجرن',
-    objektif: 'اوبجيکتيۏ ڤمبلاجرن',
+    objektif: 'اوبجيکتيف ڤمبلاجرن', kriteria: 'کرتريا کجاياءن',
     aktiviti: 'اکتيۏيتي ڤ.د.ڤ', refleksi: 'ريفليکسي',
     pendahuluan: 'ڤنداهولوان', pengembangan: 'ڤڠمبڠن'
   };
@@ -164,6 +164,7 @@
       '<tr>' + lbl(J.sk) + val(r.standard_kandungan, 3) + '</tr>' +
       '<tr>' + lbl(J.sp) + val(r.standard_pembelajaran, 3) + '</tr>' +
       '<tr>' + lbl(J.objektif) + val(r.objektif, 3) + '</tr>' +
+      '<tr>' + lbl(J.kriteria) + val(r.kriteria, 3) + '</tr>' +
       '<tr>' + lbl(J.aktiviti) + val(aktiviti(r), 3) + '</tr>' +
       '<tr>' + lbl(J.refleksi) + val(r.refleksi, 3) + '</tr>';
     return '<div class="rd rd-jawi rtl-doc" dir="rtl">' + head +
