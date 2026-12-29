@@ -10,12 +10,13 @@
   // =====================================================================
   //  DEMO — pangkalan data dalam localStorage
   // =====================================================================
-  var DB_KEY = 'erph_demo_db_v1', USER_KEY = 'erph_demo_user_v1';
+  var DB_KEY = 'erph_demo_db_v2', USER_KEY = 'erph_demo_user_v1';
   var DEMO_USERS = [
-    { emel: 'admin@demo.erph', nama: 'CIKGU PENTADBIR (DEMO)', jawatan: 'Guru Besar', peranan: 'admin', label: 'Pentadbir (Guru Besar)' },
+    { emel: 'gb@demo.erph', nama: 'TN. HJ. SALLEH BIN HASSAN (DEMO)', jawatan: 'Guru Besar', peranan: 'gb', label: 'Guru Besar' },
     { emel: 'penyelia@demo.erph', nama: 'PN. AMINAH BINTI KARIM (DEMO)', jawatan: 'GPK1', peranan: 'penyelia', label: 'Penyelia (GPK1)' },
     { emel: 'guru1@demo.erph', nama: 'NUR AISYAH BINTI AHMAD (DEMO)', jawatan: 'Guru Biasa', peranan: 'guru', label: 'Guru — Nur Aisyah' },
-    { emel: 'guru2@demo.erph', nama: 'MOHD RAZAK BIN OSMAN (DEMO)', jawatan: 'Guru Agama', peranan: 'guru', label: 'Guru Agama — Mohd Razak' }
+    { emel: 'guru2@demo.erph', nama: 'MOHD RAZAK BIN OSMAN (DEMO)', jawatan: 'Guru Agama', peranan: 'guru', label: 'Guru Agama — Mohd Razak' },
+    { emel: 'admin@demo.erph', nama: C.NAMA_SISTEM, jawatan: C.NAMA_SISTEM, peranan: 'admin', label: 'Admin (urus sistem sahaja)' }
   ];
   ERPH.demoUsers = DEMO_USERS;
 
@@ -50,11 +51,11 @@
         penyelia: d.peranan === 'guru' ? 'penyelia@demo.erph' : '', subjek_diajar: '', kelas_diajar: '', gambar_url: '', aktif: 'ya', dicipta: joined });
     });
     db.Guru.push({ emel: 'guru3@demo.erph', nama: 'SITI HAJAR BINTI ALI (DEMO)', telefon: '012-3456789', jawatan: 'Guru Biasa', peranan: 'guru', penyelia: '',
-      subjek_diajar: 'Matematik, Sains', kelas_diajar: '2 Cekal', gambar_url: '', aktif: 'ya', dicipta: joined });
+      subjek_diajar: 'Matematik, Sains', kelas_diajar: '2 Cekal', gambar_url: '', aktif: 'ya', dicipta: joined, kategori_relief: 'pemulihan' });
     db.Guru.forEach(function (g) {
       if (g.emel === 'guru1@demo.erph') { g.subjek_diajar = 'Bahasa Melayu, Pendidikan Moral'; g.kelas_diajar = '1 Alamanda, 1 Bestari'; g.telefon = '011-2233445'; }
       if (g.emel === 'guru2@demo.erph') { g.subjek_diajar = 'Pendidikan Islam, Bahasa Arab'; g.kelas_diajar = '2 Cekal'; }
-      if (g.emel === 'admin@demo.erph') { g.subjek_diajar = 'Pendidikan Moral'; g.kelas_diajar = '1 Alamanda'; }
+      if (g.emel === 'gb@demo.erph') { g.subjek_diajar = 'Pendidikan Moral'; g.kelas_diajar = '1 Alamanda'; }
     });
     // Murid
     // Dua murid setiap kelas beragama bukan Islam (mengikuti Pendidikan Moral); selebihnya Islam (Pendidikan Islam)
@@ -80,7 +81,7 @@
     pus('\u06a4\u0646\u062f\u064a\u062f\u064a\u0642\u0646 \u0627\u0633\u0644\u0627\u0645', '2', 'JAWI', '\u0633\u0648\u0631\u0647 \u0627\u0644\u0641\u0627\u062a\u062d\u0629  7 - 1', '\u0645\u0645\u0628\u0627\u0686 \u0633\u0648\u0631\u0647 \u062f\u06a0\u0646 \u0628\u062a\u0648\u0644 \u062f\u0627\u0646 \u0641\u0635\u064a\u062d', '\u0645\u0645\u0628\u0627\u0686 \u0633\u0648\u0631\u0647 \u062f\u06a0\u0646 \u0628\u062a\u0648\u0644 \u062f\u0627\u0646 \u0628\u0631\u062a\u062c\u0648\u064a\u062f');
     pus('\u0627\u0644\u0644\u063a\u0629 \u0627\u0644\u0639\u0631\u0628\u064a\u0629', '2', 'BA', '\u0645\u0647\u0627\u0631\u0629 \u0627\u0644\u0627\u0633\u062a\u0645\u0627\u0639 \u0648\u0627\u0644\u0643\u0644\u0627\u0645', '1.1  \u0627\u0644\u0627\u0633\u062a\u0645\u0627\u0639 \u0625\u0644\u0649 \u0623\u0635\u0648\u0627\u062a \u0627\u0644\u062d\u0631\u0648\u0641 \u0627\u0644\u0647\u062c\u0627\u0626\u064a\u0629', '1.1.1  \u0627\u0644\u0642\u062f\u0631\u0629 \u0639\u0644\u0649 \u0645\u062d\u0627\u0643\u0627\u0629  \u0623\u0635\u0648\u0627\u062a \u0627\u0644\u062d\u0631\u0648\u0641 \u0627\u0644\u0645\u0633\u0645\u0648\u0639\u0629 \u0648\u062a\u0631\u062f\u064a\u062f\u0647\u0627 \u0648\u0646\u0637\u0642\u0647\u0627');    // Jadual
     function slot(g, hari, a, b, sub, kelas) { db.Jadual.push({ id: 'j' + db.Jadual.length, guru: g, hari: String(hari), masa_mula: a, masa_tamat: b, subjek: sub, tahun: CU.tahunDariKelas(kelas), kelas: kelas, catatan: '' }); }
-    slot('admin@demo.erph', 1, '07:30', '08:30', 'Pendidikan Moral', '1 Alamanda'); slot('admin@demo.erph', 3, '09:00', '10:00', 'Pendidikan Moral', '1 Alamanda');
+    slot('gb@demo.erph', 1, '07:30', '08:30', 'Pendidikan Moral', '1 Alamanda'); slot('gb@demo.erph', 3, '09:00', '10:00', 'Pendidikan Moral', '1 Alamanda');
     slot('guru1@demo.erph', 1, '07:30', '08:30', 'Bahasa Melayu', '1 Alamanda'); slot('guru1@demo.erph', 1, '09:00', '10:00', 'Bahasa Melayu', '1 Bestari');
     slot('guru1@demo.erph', 2, '07:30', '08:30', 'Pendidikan Moral', '1 Bestari'); slot('guru1@demo.erph', 3, '08:30', '09:30', 'Bahasa Melayu', '1 Alamanda');
     slot('guru1@demo.erph', 4, '10:30', '11:30', 'Bahasa Melayu', '1 Bestari'); slot('guru1@demo.erph', 5, '07:30', '08:30', 'Bahasa Melayu', '1 Alamanda');
@@ -111,7 +112,7 @@
       ob: 'Murid dapat mengujarkan bunyi vokal dengan betul.', kr: 'Murid dapat menyebut 5 vokal dengan sebutan yang betul.',
       ak: '1. Guru menyebut vokal a, e, i, o, u.\n2. Murid mengulang sebutan secara berkumpulan dan individu.\n3. Permainan kad bunyi.', rf: 'Sebahagian murid masih keliru bunyi e dan o. Ulang pada sesi akan datang.'
     };
-    rph('admin@demo.erph', wNow, tNow, '07:30', '08:30', 'Pendidikan Moral', '1 Alamanda', 'Draf', '', { sk: pm.sk, sp: pm.sp, ob: '', kr: '', ak: '' });
+    rph('gb@demo.erph', wNow, tNow, '07:30', '08:30', 'Pendidikan Moral', '1 Alamanda', 'Draf', '', { sk: pm.sk, sp: pm.sp, ob: '', kr: '', ak: '' });
     rph('guru1@demo.erph', wNow, tNow, '07:30', '08:30', 'Bahasa Melayu', '1 Alamanda', 'Dihantar', '', bm);
     rph('guru1@demo.erph', wNow, CU.addDays(tNow, 1), '07:30', '08:30', 'Pendidikan Moral', '1 Bestari', 'Dihantar', '', pm);
     rph('guru1@demo.erph', wNow, CU.addDays(tNow, 2), '08:30', '09:30', 'Bahasa Melayu', '1 Alamanda', 'Draf', '', { sk: bm.sk, sp: bm.sp, ob: '', kr: '', ak: '' });
@@ -119,11 +120,11 @@
     rph('guru1@demo.erph', wPrev, tPrev, '07:30', '08:30', 'Bahasa Melayu', '1 Alamanda', 'Disahkan', 'RPH lengkap dan jelas. Teruskan.', bm);
     rph('guru1@demo.erph', wPrev, CU.addDays(tPrev, 1), '07:30', '08:30', 'Pendidikan Moral', '1 Bestari', 'Perlu Pembetulan', 'Sila lengkapkan Kriteria Kejayaan yang boleh diukur.', pm);
     rph('guru2@demo.erph', wPrev, tPrev, '08:30', '09:30', 'Pendidikan Islam', '2 Cekal', 'Disahkan', 'Baik.', { sk: '[Contoh] 1.1 Al-Quran', sp: '[Contoh] 1.1.1', ob: 'Membaca surah pendek.', kr: 'Bacaan betul.', ak: 'Talaqqi dan tasmik.' });
-    // Minggu lama (ditutup): admin, guru1 & guru2 siap; penyelia tidak → contoh "tertunggak" (merah)
-    rph('admin@demo.erph', 'w2', tOld, '07:30', '08:30', 'Pendidikan Moral', '1 Alamanda', 'Disahkan', 'Baik.', pm);
+    // Minggu lama (ditutup): Guru Besar, guru1 & guru2 siap; penyelia tidak → contoh "tertunggak" (merah)
+    rph('gb@demo.erph', 'w2', tOld, '07:30', '08:30', 'Pendidikan Moral', '1 Alamanda', 'Disahkan', 'Baik.', pm);
     rph('guru1@demo.erph', 'w2', tOld, '07:30', '08:30', 'Bahasa Melayu', '1 Alamanda', 'Disahkan', 'Baik.', bm);
     rph('guru2@demo.erph', 'w2', tOld, '08:30', '09:30', 'Pendidikan Islam', '2 Cekal', 'Disahkan', 'Baik.', { sk: '[Contoh] 1.1', sp: '[Contoh] 1.1.1', ob: 'Membaca surah pendek.', kr: 'Bacaan betul.', ak: 'Talaqqi dan tasmik.' });
-    db.Pengumuman.push({ id: 'a1', tajuk: 'Penghantaran RPH Minggu Ini', kandungan: 'Sila hantar RPH sebelum jam 3.00 petang setiap Jumaat untuk semakan pentadbir.', sasaran: 'Semua', tarikh: today + 'T08:00:00', oleh: 'CIKGU PENTADBIR (DEMO)', aktif: 'ya' });
+    db.Pengumuman.push({ id: 'a1', tajuk: 'Penghantaran RPH Minggu Ini', kandungan: 'Sila hantar RPH sebelum jam 3.00 petang setiap Jumaat untuk semakan pentadbir.', sasaran: 'Semua', tarikh: today + 'T08:00:00', oleh: 'TN. HJ. SALLEH BIN HASSAN (DEMO)', aktif: 'ya' });
     // guru2 menghantar minggu ini dengan dua waktu tanpa RPH yang diberi sebab
     db.Hantaran.push({ id: 'guru2@demo.erph|' + wNow, guru: 'guru2@demo.erph', minggu_id: wNow, masa: tNow + 'T14:00:00', lengkap: 'ya', pdf_url: '', pdf_versi: '',
       sebab: JSON.stringify([[1, '09:30', '10:30', 'Bahasa Arab'], [3, '08:30', '09:30', 'Pendidikan Islam']].map(function (x) {

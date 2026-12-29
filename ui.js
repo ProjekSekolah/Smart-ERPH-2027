@@ -104,7 +104,7 @@
   U.statusChip = function (s, longLabel) {
     return '<span class="chip ' + (ST[s] || '') + '">' + esc(longLabel && ST_LABEL[s] ? ST_LABEL[s] : s) + '</span>';
   };
-  U.jawatanPeranan = function (p) { return p === 'admin' ? 'Pentadbir' : p === 'penyelia' ? 'Penyelia' : 'Guru'; };
+  U.jawatanPeranan = function (p) { return p === 'admin' ? 'Admin' : p === 'gb' ? 'Guru Besar' : p === 'penyelia' ? 'Penyelia' : 'Guru'; };
 
   /**
    * Senarai status pengesahan setiap penyelia (GPK) bagi satu minggu — dikongsi Dashboard & Laporan.

@@ -79,7 +79,7 @@
       function draw() {
         var r = data.ringkas;
         v.innerHTML =
-          '<div class="page-head"><div><div class="eyebrow">Modul PBD</div><h1>Rekod Perkembangan Murid</h1><p>Isi tahap penguasaan (TP1–TP6) murid bagi setiap RPH yang telah anda sediakan. Anda juga boleh membuka minggu-minggu lepas atau semua kelas untuk melengkapkan murid yang belum dinilai.</p></div>' +
+          '<div class="page-head"><div><div class="eyebrow">Modul PBD</div><h1>Rekod Perkembangan Murid</h1><p>Isi tahap penguasaan (TP1–TP6) murid bagi setiap RPH yang telah anda sediakan. Anda juga boleh membuka minggu-minggu lepas atau semua kelas untuk melengkapkan murid yang belum dinilai. Tasmik tidak memerlukan PBD, jadi RPHnya tidak disenaraikan.</p></div>' +
           '<div class="actions"><select id="sel-minggu" style="width:auto;max-width:330px">' + ERPH.weekOptions(mid, { semua: 'Semua minggu (belum lengkap)' }) + '</select>' +
           '<select id="sel-kelas" style="width:auto"><option value="semua">Semua kelas</option>' + data.kelas.map(function (k) { return '<option value="' + esc(k) + '"' + (k === kelas ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></div></div>' + tab('') +
           (data.tertunggak && mid !== 'semua' ? '<div class="alert warn" style="margin-bottom:14px">' + UI.icon('alert') + '<div class="grow"><b>' + data.tertunggak + ' RPH belum lengkap penilaian PBD</b>Termasuk minggu-minggu lepas.</div><button class="btn sm" data-all type="button">Lihat semua</button></div>' : '') +

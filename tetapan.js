@@ -11,7 +11,7 @@
         '<div class="set-grid">' +
         '<div class="set-col"><section class="card" id="c-minggu"></section><section class="card" id="c-cuti"></section><section class="card" id="c-umum"></section>' +
         '<section class="card" id="c-pustaka"></section><section class="card" id="c-sekolah"></section></div>' +
-        '<div class="set-col"><section class="card" id="c-guru"></section><section class="card" id="c-murid"></section>' +
+        '<div class="set-col"><section class="card" id="c-guru"></section><section class="card" id="c-relief"></section><section class="card" id="c-murid"></section>' +
         '<section class="card" id="c-integrasi"></section><section class="card" id="c-sandaran"></section></div></div>';
       var $ = function (id) { return v.querySelector(id); };
       function fail() { /* ralat sudah dipaparkan oleh UI.run */ }
@@ -105,28 +105,59 @@
       // =============================================================== GURU & PENYELIA
       (function () {
         var el = $('#c-guru'), list = [];
-        async function load() { list = await ERPH.api('guru.senarai', {}); draw(); }
+        async function load() { list = await ERPH.api('guru.senarai', {}); draw(); drawRelief(); }
+        // --- Peraturan Relief: had dan kategori setiap guru (guna senarai guru yang sama)
+        var er = $('#c-relief'), HAD = [['relief_minit', 'Satu waktu (minit)', 10, 120], ['relief_mmi', 'Waktu berturut-turut', 1, 20], ['relief_gbk_hari', 'Guru bimbingan: sehari', 1, 20], ['relief_gbk_minggu', 'Guru bimbingan: seminggu', 1, 60], ['relief_gpm_hari', 'GPM / guru data: sehari', 1, 20]];
+        function drawRelief() {
+          var K = ERPH_CORE.KATEGORI_RELIEF, nama = function (v) { return K.filter(function (k) { return k.v === v; })[0].l; };
+          er.innerHTML = '<div class="card-h"><h2>Peraturan Relief</h2></div>' +
+            '<p class="hint" style="margin:-4px 0 10px">Kategori menentukan siapa yang dicadangkan, diberi amaran atau dikecualikan semasa relief ditetapkan.</p>' +
+            '<form id="f-had"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px;align-items:end">' + HAD.map(function (h) {
+              return '<div class="field"><label>' + h[1] + '</label><input type="number" name="' + h[0] + '" min="' + h[2] + '" max="' + h[3] + '" step="1" value="' + esc(S.tetapan[h[0]] || ERPH_CORE.TETAPAN_ASAL[h[0]]) + '" required></div>';
+            }).join('') + '</div><b style="display:block;margin:4px 0 6px;color:var(--navy)">Waktu rehat</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:0 12px">' +
+            [['rehat1', 'Tahap 1 (Tahun 1–3)'], ['rehat2', 'Tahap 2 (Tahun 4–6)'], ['rehat1j', 'Tahap 1, Jumaat jika berbeza'], ['rehat2j', 'Tahap 2, Jumaat jika berbeza']].map(function (r) {
+              return '<div class="field"><label>' + r[1] + '</label><div style="display:flex;gap:6px;align-items:center"><input type="time" name="' + r[0] + '_mula" aria-label="Rehat ' + r[1] + ', mula" value="' + esc(S.tetapan[r[0] + '_mula'] || '') + '" style="min-width:0;padding:8px;font-size:13px"><span class="small muted">hingga</span><input type="time" name="' + r[0] + '_tamat" aria-label="Rehat ' + r[1] + ', tamat" value="' + esc(S.tetapan[r[0] + '_tamat'] || '') + '" style="min-width:0;padding:8px;font-size:13px"></div></div>';
+            }).join('') + '</div><div class="hint" style="margin:-6px 0 12px">Sistem memberi amaran jika relief menyebabkan guru tiada waktu rehat langsung. Kosongkan jika tidak mahu disemak.</div>' +
+            '<button class="btn primary" type="submit">Simpan peraturan</button></form><hr class="sep">' +
+            '<div class="mini-list" style="max-height:330px">' + list.filter(function (g) { return aktif(g) && !g.sistem; }).map(function (g) {
+              return '<div class="mini-item" data-e="' + esc(g.emel) + '" style="flex-wrap:wrap;gap:8px"><div style="min-width:0;flex:1 1 170px"><b>' + esc(g.nama) + '</b><small>' + esc(g.jawatan || '') + '</small></div>' +
+                '<select data-r="kategori_relief" aria-label="Kategori relief ' + esc(g.nama) + '" style="flex:1 1 170px;width:auto;padding:5px 8px;font-size:12px">' + UI.options(K, g.kategori_relief, 'Automatik: ' + nama(g.kategori_auto)) + '</select>' +
+                '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:12px"><input type="checkbox" data-r="relief_kecuali" style="width:auto"' + (g.relief_kecuali === 'ya' ? ' checked' : '') + '>Kecualikan</label></div>';
+            }).join('') + '</div><div class="hint"><b>Kecualikan</b> menghentikan semua relief guru itu buat sementara, contohnya semasa audit atau kemas kini data.</div>';
+        }
+        er.addEventListener('change', function (e) {
+          var s = e.target.closest('[data-r]'); if (!s) return;
+          var o = { emel: s.closest('[data-e]').dataset.e }; o[s.dataset.r] = s.type === 'checkbox' ? (s.checked ? 'ya' : '') : s.value;
+          UI.run(null, async function () {
+            var g = await ERPH.api('guru.kemaskini', o);
+            list = list.map(function (x) { return x.emel === g.emel ? g : x; }); UI.toast('Dikemas kini.', 'ok');
+          }).catch(function () { load(); });
+        });
+        er.addEventListener('submit', function (e) {
+          e.preventDefault();
+          UI.run(e.target.querySelector('button'), async function () { await ERPH.api('tetapan.simpan', Object.fromEntries(new FormData(e.target))); await ERPH.refreshBoot(); UI.toast('Peraturan relief disimpan.', 'ok'); }).catch(fail);
+        });
         var aktif = function (g) { return g.aktif !== 'tidak'; };
         /** Guru yang sah di bawah seorang penyelia (aktif, bukan penyelia itu sendiri). */
         function bawah(emel) { return list.filter(function (g) { return aktif(g) && g.penyelia === emel && g.emel !== emel; }); }
         function tanpaPenyelia(pent) {
           var ok = {}; pent.forEach(function (p) { ok[p.emel] = 1; });
-          return list.filter(function (g) { return aktif(g) && !ok[g.penyelia]; });
+          return list.filter(function (g) { return aktif(g) && !g.sistem && g.peranan !== 'gb' && !ok[g.penyelia]; });
         }
         function seliaanHtml(pent) {
           var tp = tanpaPenyelia(pent);
           return '<hr class="sep"><div class="card-h" style="margin-bottom:4px"><h2 style="font-size:13.5px">Seliaan Penyelia</h2></div>' +
-            '<p class="hint" style="margin:0 0 8px">Setiap penyelia (GPK1, GPK HEM, GPK Kokurikulum dll.) hanya melihat dan mengesahkan RPH guru di bawah seliaannya. GB/admin melihat semua guru. Tekan <b>Tetapkan guru</b> untuk memilih ramai guru sekali gus.</p>' +
+            '<p class="hint" style="margin:0 0 8px">Setiap penyelia (GPK1, GPK HEM, GPK Kokurikulum dll.) hanya melihat dan mengesahkan RPH guru di bawah seliaannya. Guru Besar melihat dan mengesahkan semua guru. Tekan <b>Tetapkan guru</b> untuk memilih ramai guru sekali gus.</p>' +
             '<div class="mini-list" style="max-height:none">' + pent.map(function (p) {
               var n = bawah(p.emel).length;
-              return '<div class="mini-item"><div><b>' + esc(p.nama) + '</b><small>' + esc(p.jawatan || '') + ' · ' + UI.jawatanPeranan(p.peranan) + ' · ' + n + ' guru di bawah</small></div>' +
+              return '<div class="mini-item"><div><b>' + esc(p.nama) + '</b><small>' + esc([p.jawatan, UI.jawatanPeranan(p.peranan)].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ')) + ' · ' + n + ' guru di bawah</small></div>' +
                 '<button class="btn sm" data-seliaan="' + esc(p.emel) + '" type="button">Tetapkan guru</button></div>';
             }).join('') +
-            '<div class="mini-item"><div><b>Tanpa penyelia</b><small>' + tp.length + ' guru — disemak oleh GB/admin sahaja</small></div></div></div>';
+            '<div class="mini-item"><div><b>Tanpa penyelia</b><small>' + tp.length + ' guru, disemak oleh Guru Besar sahaja</small></div></div></div>';
         }
         function dialogSeliaan(p) {
           var sel = {}; bawah(p.emel).forEach(function (g) { sel[g.emel] = 1; });
-          var senarai = list.filter(function (g) { return aktif(g) && g.emel !== p.emel && g.peranan !== 'admin'; });
+          var senarai = list.filter(function (g) { return aktif(g) && g.emel !== p.emel && !g.sistem && g.peranan !== 'gb'; });
           var nama = function (e) { var x = list.filter(function (g) { return g.emel === e; })[0]; return x ? x.nama : ''; };
           var m = UI.modal({
             title: 'Guru di bawah ' + p.nama, wide: false,
@@ -170,14 +201,14 @@
           var p = list.filter(function (g) { return g.emel === b.dataset.seliaan; })[0]; if (p) dialogSeliaan(p);
         });
         function draw() {
-          var pent = list.filter(function (g) { return (g.peranan === 'admin' || g.peranan === 'penyelia') && g.aktif !== 'tidak'; });
-          el.innerHTML = '<div class="card-h"><h2>Guru &amp; Penyelia</h2><span class="chip">' + list.length + ' guru</span></div>' +
-            '<p class="hint" style="margin:-4px 0 10px">Tetapkan peranan dan penyelia (pentadbir yang menyemak &amp; mengesahkan RPH guru di bawah seliaan).</p>' +
+          var pent = list.filter(function (g) { return g.boleh_sahkan && g.aktif !== 'tidak'; });
+          el.innerHTML = '<div class="card-h"><h2>Guru &amp; Penyelia</h2><span class="chip">' + list.filter(function (g) { return !g.sistem; }).length + ' guru</span></div>' +
+            '<p class="hint" style="margin:-4px 0 10px"><b>Guru Besar</b> melihat dan mengesahkan semua RPH. <b>Penyelia</b> (GPK) mengesahkan RPH guru di bawah seliaannya. <b>Admin</b> mengurus sistem sahaja.</p>' +
             '<div class="mini-list" style="max-height:330px">' + list.map(function (g) {
               return '<div class="guru-row" data-e="' + esc(g.emel) + '" style="' + (g.aktif === 'tidak' ? 'opacity:.55' : '') + '"><div style="min-width:0"><b style="color:var(--navy);font-size:12.5px">' + esc(g.nama) + '</b><div class="small muted" style="overflow:hidden;text-overflow:ellipsis">' + esc(g.emel) + (g.aktif === 'tidak' ? ' · disekat' : '') + '</div>' +
                 (g.emel === ERPH.S.user.emel ? '' : '<button class="link-sekat" data-sekat="' + esc(g.emel) + '" type="button">' + (g.aktif === 'tidak' ? 'Aktifkan semula' : 'Sekat') + '</button>') + '</div>' +
-                '<select data-f="peranan">' + UI.options([{ v: 'guru', l: 'Guru' }, { v: 'penyelia', l: 'Penyelia' }, { v: 'admin', l: 'Admin' }], g.peranan) + '</select>' +
-                '<select data-f="penyelia"' + (g.peranan !== 'guru' && g.peranan !== 'penyelia' ? ' disabled' : '') + '>' + UI.options(pent.filter(function (p) { return p.emel !== g.emel; }).map(function (p) { return { v: p.emel, l: p.nama }; }), g.penyelia, '— tiada penyelia —') + '</select></div>';
+                '<select data-f="peranan">' + UI.options([{ v: 'guru', l: 'Guru' }, { v: 'penyelia', l: 'Penyelia' }, { v: 'gb', l: 'Guru Besar' }, { v: 'admin', l: 'Admin' }], g.peranan) + '</select>' +
+                '<select data-f="penyelia"' + (g.sistem || g.peranan === 'gb' ? ' disabled' : '') + '>' + UI.options(pent.filter(function (p) { return p.emel !== g.emel; }).map(function (p) { return { v: p.emel, l: p.nama }; }), g.penyelia, '— tiada penyelia —') + '</select></div>';
             }).join('') + '</div>' +
             seliaanHtml(pent) +
             '<hr class="sep"><form id="f-gtambah" class="row" style="flex-wrap:nowrap"><input name="emel" type="email" placeholder="emel guru" required><input name="nama" placeholder="Nama (pilihan)"><button class="btn" type="submit">' + UI.icon('plus') + 'Tambah</button></form>' +

@@ -145,7 +145,7 @@
         else b += '<button class="btn sm" data-a="lihat" type="button">' + UI.icon('eye') + (open[r.id] ? 'Tutup' : 'Lihat') + '</button>';
         if (r.status === 'Dihantar') b += '<button class="btn sm" data-a="tarik" type="button">' + UI.icon('undo') + 'Tarik Balik</button>';
         b += '<button class="btn sm" data-a="refleksi" type="button">' + UI.icon('message') + 'Refleksi</button>';
-        b += '<button class="btn sm" data-a="pbd" type="button">' + UI.icon('clipboard') + 'PBD</button><button class="btn sm" data-a="pdf" type="button">' + UI.icon('pdf') + 'PDF</button>' +
+        b += (ERPH_CORE.util.tiadaPbd(r.subjek) ? '' : '<button class="btn sm" data-a="pbd" type="button">' + UI.icon('clipboard') + 'PBD</button>') + '<button class="btn sm" data-a="pdf" type="button">' + UI.icon('pdf') + 'PDF</button>' +
           '<button class="btn sm" data-a="drive" type="button">' + UI.icon('cloud') + 'Simpan ke Drive</button>';
         if (edit) b += '<button class="btn sm danger icon" data-a="padam" type="button" title="Padam" aria-label="Padam">' + UI.icon('trash') + '</button>';
         return b;
